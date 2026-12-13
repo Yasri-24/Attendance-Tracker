@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance Tracker</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; max-width: 480px; margin: auto; padding: 16px; background: #f4f5f7; color: #1c1c1e; }
+  input, select, button { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid #ccc; }
+  button { cursor: pointer; background: #fff; }
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .row > input, .row > select, .row > button.grow { flex: 1; min-width: 0; }
+  .card { background: #fff; border-radius: 12px; padding: 14px; margin-top: 12px; }
+  .top { display: flex; justify-content: space-between; font-weight: 600; }
+  .good { color: #137333; }
+  .low { color: #c5221f; }
+  .present { background: #e6f4ea; }
+  .absent { background: #fce8e6; }
+</style>
+</head>
+<body>
+<h2>Attendance Tracker</h2>
+
+<div class="row">
+  <select id="person"></select>
+  <button id="addPerson">+ Roommate</button>
+</div>
+<div class="row">
+  <input id="subject" placeholder="Subject ka naam">
+  <button id="addSubject">Add</button>
+</div>
+<div class="row">
+  <label>Minimum % <input id="target" type="number" min="1" max="99" style="width:80px"></label>
+</div>
+<div id="list"></div>
+
+<script>
+const KEY = "attendanceData";
+
+// Data load karo (pehli baar ho to default)
+let data = { target: 75, current: 0, people: [{ name: "Me", subjects: [] }] };
+try {
+  data = JSON.parse(localStorage.getItem(KEY)) || data;
+} catch (e) {}
+
+const $ = id => document.getElementById(id);
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+}
+
+// Chhota helper: naya HTML element banata hai
+function make(tag, text, className) {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+
+function message(present, total) {
+  const t = data.target;
+  if (total === 0) return "Abhi koi class mark nahi hui";
+  if (present * 100 >= t * total) {
+    const bunk = Math.floor((100 * present - t * total) / t);
+    return "Aap " + bunk + " class chhod sakte ho";
+  }
+  const need = Math.ceil((t * total - 100 * present) / (100 - t));
+  return "Lagataar " + need + " class attend karni hongi";
+}
+
+function render() {
+  $("person").replaceChildren(...data.people.map((p, i) => new Option(p.name, i)));
+  $("person").value = data.current;
+  $("target").value = data.target;
+
+  const subjects = data.people[data.current].subjects;
+  $("list").replaceChildren();
+
+  subjects.forEach((s, index) => {
+    const total = s.history.length;
+    const present = s.history.filter(x => x === "P").length;
+    const percent = total ? (present / total) * 100 : 0;
+    const ok = present * 100 >= data.target * total;
+
+    const card = make("div", "", "card");
+    const top = make("div", "", "top");
+    top.append(make("span", s.name), make("span", percent.toFixed(1) + "%", ok ? "good" : "low"));
+
+    const info = make("p", present + "/" + total + " classes. " + message(present, total));
+
+    const buttons = make("div", "", "row");
+    const addButton = (label, className, action) => {
+      const b = make("button", label, className);
+      b.onclick = () => { action(); save(); render(); };
+      buttons.append(b);
+    };
+    addButton("Present", "grow present", () => s.history.push("P"));
+    addButton("Absent", "grow absent", () => s.history.push("A"));
+    addButton("Undo", "", () => s.history.pop());
+    addButton("Delete", "", () => {
+      if (confirm(s.name + " delete karein?")) subjects.splice(index, 1);
+    });
+
+    card.append(top, info, buttons);
+    $("list").append(card);
+  });
+}
+
+$("person").onchange = e => { data.current = Number(e.target.value); save(); render(); };
+
+$("addPerson").onclick = () => {
+  const name = (prompt("Roommate ka naam?") || "").trim();
+  if (!name) return;
+  data.people.push({ name: name, subjects: [] });
+  data.current = data.people.length - 1;
+  save(); render();
+};
+
+$("addSubject").onclick = () => {
+  const name = $("subject").value.trim();
+  if (!name) return;
+  data.people[data.current].subjects.push({ name: name, history: [] });
+  $("subject").value = "";
+  save(); render();
+};
+
+$("target").onchange = e => {
+  data.target = Math.min(99, Math.max(1, Number(e.target.value) || 75));
+  save(); render();
+};
+
+render();
+</script>
+</body>
+</html>
