@@ -27,6 +27,8 @@
   input { width: 100%; padding: 12px; border: 1px solid #d5d7e3; border-radius: 10px; margin-top: 10px; }
   button:disabled { opacity: .5; }
   .link { background: none; color: var(--main); }
+  .wide { width: 100%; margin-top: 12px; }
+  .switch { width: 100%; margin-top: 12px; background: var(--card); color: var(--main); border: 2px solid var(--main); font-weight: 600; }
   [hidden] { display: none !important; }
   .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 12px; }
   #email-label { font-size: .9rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
@@ -55,13 +57,12 @@
   <p id="msg" role="alert"></p>
 
   <form class="card" id="auth">
-    <strong>Student Login</strong>
+    <strong id="title">Log in</strong>
+    <input id="name" type="text" placeholder="Your name" autocomplete="name" hidden disabled required>
     <input id="email" type="email" placeholder="Email" autocomplete="email" required>
     <input id="password" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password" minlength="6" required>
-    <div class="row">
-      <button class="main-btn" type="submit">Log in</button>
-      <button class="link" type="button" id="signup">Create account</button>
-    </div>
+    <button class="main-btn wide" type="submit" id="submit">Log in</button>
+    <button class="switch" type="button" id="signup">Create new account</button>
   </form>
 
   <section id="app" hidden>
@@ -220,22 +221,33 @@ function show(session) {
   $("app").hidden = !session;
   marks = [];
   if (session) {
-    $("email-label").textContent = session.user.email;
+    $("email-label").textContent = (session.user.user_metadata || {}).name || session.user.email;
     render();
     load();
   }
 }
 
-async function login(isNew) {
-  if (!$("auth").reportValidity()) return;
+let isNew = false;   // false = Log in screen, true = Create account screen
+
+function setMode(value) {
+  isNew = value;
+  $("msg").textContent = "";
+  $("name").hidden = $("name").disabled = !isNew;
+  $("title").textContent = isNew ? "Create account" : "Log in";
+  $("submit").textContent = isNew ? "Sign up" : "Log in";
+  $("signup").textContent = isNew ? "I already have an account" : "Create new account";
+}
+
+async function login() {
   $("msg").textContent = "";
   const details = { email: $("email").value.trim(), password: $("password").value };
+  if (isNew) details.options = { data: { name: $("name").value.trim() } };
   const { data, error } = isNew
     ? await db.auth.signUp(details)
     : await db.auth.signInWithPassword(details);
   if (error) $("msg").textContent = error.message;
   else if (!data.session) $("msg").textContent = "Check your email to confirm your account.";
-  else $("password").value = "";
+  else { $("password").value = ""; setMode(false); }
 }
 
 if (SUPABASE_URL.startsWith("PASTE") || !window.supabase) {
@@ -250,8 +262,8 @@ if (SUPABASE_URL.startsWith("PASTE") || !window.supabase) {
     userId = id;
     setTimeout(() => show(session), 0);
   });
-  $("auth").onsubmit = e => { e.preventDefault(); login(false); };
-  $("signup").onclick = () => login(true);
+  $("auth").onsubmit = e => { e.preventDefault(); login(); };
+  $("signup").onclick = () => setMode(!isNew);
   $("logout").onclick = () => db.auth.signOut();
 }
 </script>
