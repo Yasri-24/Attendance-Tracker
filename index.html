@@ -70,6 +70,7 @@
   .part small { display:block; color:var(--muted); font-weight:400; }
   .present { background:#143524; color:var(--green); }
   .absent { background:#3a1a21; color:var(--red); }
+  .part.wrap { flex-wrap:wrap; }
   .hero { text-align:center; margin-bottom:16px; }
   .avatar { width:76px; height:76px; margin:0 auto 10px; border-radius:22px; display:grid; place-items:center; font-size:1.8rem; font-weight:800;
             background:linear-gradient(135deg,var(--main),#0ea5e9); box-shadow:0 10px 30px rgba(91,76,240,.35); }
@@ -117,6 +118,7 @@
         </div>
       </label>
       <p id="auth-error" role="alert"></p>
+      <button type="button" id="go-signup" class="link" hidden>Sign up now</button>
       <button class="primary" id="submit" type="submit">Log In</button>
       <button type="button" class="link" id="forgot">Forgot password?</button>
       <p class="muted" style="text-align:center">Your details are stored only to save your attendance.</p>
@@ -145,6 +147,7 @@
     <div id="today-view">
       <div id="tools"><label class="card">Marking attendance for <input type="date" id="day"></label></div>
       <div id="today"></div>
+      <div class="card slot" id="dates"></div>
     </div>
 
     <div id="subjects-view" hidden>
@@ -246,6 +249,29 @@ const TIMETABLE = {"CE":{"A":{"1":[[1,"BCE-162","P",1],[1,"BHS-152","P",2],[3,"B
 const PERIODS = ["", "9:30", "10:20", "11:10", "12:00", "2:20", "3:10", "4:00"];
 const TYPE = { L: "Class", T: "Tutorial", P: "Lab" };
 
+// ===== Academic calendar: Even semester 2026-27 (naya semester aaye to yahan badlo) =====
+const SEM_START = "2026-12-14";
+const SEM_END = "2027-04-17";          // last date of classes
+const NO_CLASS = [                     // [kab se, kab tak, kya hai]
+  ["2027-02-01", "2027-02-06", "Minor Test Examination"],
+  ["2027-03-22", "2027-03-27", "Mid Semester Break"]
+];
+const EVENTS = [
+  ["2026-12-14", "2026-12-14", "Classes begin"],
+  ["2026-12-18", "2026-12-20", "CSA Activity (Tech Srijan)"],
+  ["2027-01-30", "2027-01-30", "Mid semester attendance display"],
+  ["2027-02-01", "2027-02-06", "Minor Test Examination"],
+  ["2027-02-12", "2027-02-13", "Annual Sports Meet"],
+  ["2027-02-26", "2027-02-28", "Cultural Program"],
+  ["2027-03-22", "2027-03-27", "Mid Semester Break"],
+  ["2027-04-17", "2027-04-17", "Last day of classes"],
+  ["2027-04-19", "2027-04-24", "Practical exams / doubt classes"],
+  ["2027-04-22", "2027-04-22", "Attendance display by Dean Office"],
+  ["2027-04-26", "2027-05-05", "End Semester Examination"]
+];
+
+const niceDate = d => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
 const ZERO_CREDIT = ["BEC-170", "BCS-162", "BIT-155", "BEE-161", "BME-158", "BCH-124", "BCE-162"];
 
 const $ = id => document.getElementById(id);
@@ -313,6 +339,7 @@ function moveFields(slot) {
 
 /* ---------- Login ---------- */
 function showError(text) {
+  $("go-signup").hidden = true;
   $("auth-error").textContent = text;
   $("email").classList.toggle("wrong", !!text);
   $("password").classList.toggle("wrong", !!text);
@@ -345,7 +372,14 @@ async function submitAuth() {
       setTimeout(() => reject(new Error("No response from server. Check your internet.")), 15000));
     const request = isNew ? db.auth.signUp(details) : db.auth.signInWithPassword(details);
     const { data, error } = await Promise.race([request, timeout]);
-    if (error) showError(friendly(error.message));
+    if (error && !isNew && error.message.includes("Invalid login credentials")) {
+      // Email registered hai ya nahi, database function se pata karo
+      const check = await db.rpc("email_exists", { check_email: details.email });
+      if (check.data === false) {
+        showError("Account doesn't exist.");
+        $("go-signup").hidden = false;
+      } else showError(friendly(error.message));
+    } else if (error) showError(friendly(error.message));
     else if (!data.session) showError("Check your email to confirm your account.");
     else $("password").value = "";
   } catch (e) {
@@ -384,7 +418,7 @@ function download() {
   const rows = [["Date", "Subject", "Type", "Status", "Classes"]];
   [...marks].sort((a, b) => a.day.localeCompare(b.day)).forEach(m => {
     const s = subjects.find(x => x.code === m.code);
-    if (s) rows.push([m.day, s.name, { L: "Class", T: "Tutorial", P: "Lab" }[m.kind], m.present ? "Present" : "Absent", m.units]);
+    if (s) rows.push([m.day, s.name, { L: "Class", T: "Tutorial", P: "Lab" }[m.kind], !m.units ? "No class" : m.present ? "Present" : "Absent", m.units]);
   });
   const csv = rows.map(r => r.map(v => '"' + v + '"').join(",")).join("\n");
   const link = document.createElement("a");
@@ -404,6 +438,8 @@ function openApp() {
     profile.batch, "Semester " + profile.semester,
     "Sec " + profile.section, "Group " + profile.group, profile.roll].filter(Boolean).join(" · ");
   $("day").value = $("day").max = today();
+  $("day").min = today() < SEM_START ? "" : SEM_START;
+  renderDates();
   render();
   load();
 }
@@ -472,6 +508,15 @@ function renderToday() {
   const slots = todaySlots(date);
   box.replaceChildren();
   const note = text => box.append(make("div", text, "card slot"));
+  if (slots) {
+    if (date < SEM_START) return note("Semester classes start on " + niceDate(SEM_START) + ".");
+    if (date > SEM_END) return note("Classes ended on " + niceDate(SEM_END) + ".");
+    if (date > today()) return note("You cannot mark a future date.");
+    const off = NO_CLASS.find(([from, to]) => date >= from && date <= to);
+    if (off) return note("No regular classes: " + off[2] + ".");
+    EVENTS.filter(([from, to]) => date >= from && date <= to && date !== SEM_START)
+      .forEach(e => note("📌 " + e[2] + ". Mark only the classes that were actually held."));
+  }
   if (!slots) return note("Timetable is available only for Semester 2.");
   if (!slots.length) return note("No classes on this day. Enjoy! 🎉");
 
@@ -483,6 +528,14 @@ function renderToday() {
     all.onclick = () => change(() => db.from("attendance").insert(
       pending.map(x => ({ code: x.code, kind: x.kind, units: x.units, present: true, day: date }))));
     box.append(all);
+    const holiday = make("button", "🚫 No classes today (bunk / holiday)", "primary");
+    holiday.id = "no-class-all";
+    holiday.disabled = busy;
+    holiday.onclick = () => {
+      if (confirm("Mark all remaining classes of this day as not held?")) change(() => db.from("attendance").insert(
+        pending.map(x => ({ code: x.code, kind: x.kind, units: 0, present: false, day: date }))));
+    };
+    box.append(holiday);
   }
 
   slots.forEach(x => {
@@ -491,8 +544,8 @@ function renderToday() {
       make("p", PERIODS[x.period] + " · " + TYPE[x.kind] + (x.units > 1 ? " (" + x.units + " classes)" : ""), "muted"));
     const row = make("div", "", "part");
     if (x.mark) {
-      const state = make("span", x.mark.present ? "✓ Present" : "✗ Absent");
-      state.style.color = x.mark.present ? "var(--green)" : "var(--red)";
+      const state = make("span", statusText(x.mark));
+      state.style.color = statusColour(x.mark);
       const undo = make("button", "Change");
       undo.disabled = busy;
       undo.onclick = () => change(() => db.from("attendance").delete().eq("id", x.mark.id));
@@ -506,9 +559,31 @@ function renderToday() {
           { code: x.code, kind: x.kind, units: x.units, present, day: date }));
         row.append(b);
       });
+      const none = make("button", "No class");
+      none.disabled = busy;
+      none.onclick = () => change(() => db.from("attendance").insert(
+        { code: x.code, kind: x.kind, units: 0, present: false, day: date }), true);
+      row.classList.add("wrap");
+      row.append(none);
     }
     card.append(row);
     box.append(card);
+  });
+}
+
+const statusText = m => !m.units ? "🚫 No class" : m.present ? "✓ Present" : "✗ Absent";
+const statusColour = m => !m.units ? "var(--muted)" : m.present ? "var(--green)" : "var(--red)";
+
+function renderDates() {
+  const box = $("dates"), now = today();
+  box.hidden = String(profile.semester) !== "2";
+  box.replaceChildren(make("h2", "📅 Upcoming dates"));
+  EVENTS.filter(e => e[1] >= now).slice(0, 4).forEach(([from, to, title]) => {
+    const days = Math.round((new Date(from) - new Date(now)) / 86400000);
+    const row = make("div", "", "entry");
+    row.append(make("span", title + " · " + niceDate(from) + (to !== from ? " to " + niceDate(to) : "")),
+      make("b", days > 1 ? "in " + days + " days" : days === 1 ? "Tomorrow" : "Now"));
+    box.append(row);
   });
 }
 
@@ -549,14 +624,15 @@ function render() {
     }
 
     subject.parts.forEach(([kind, label, units]) => {
-      const list = history.filter(m => m.kind === kind);
+      const list = history.filter(m => m.kind === kind && m.units);
       const row = make("div", "", "part");
       const text = make("span", label + (units > 1 ? " (" + units + " classes)" : ""));
       text.append(make("small", "Attended " + list.filter(m => m.present).length + "/" + list.length));
       row.append(text);
       [["Present", true, "present"], ["Absent", false, "absent"]].forEach(([word, present, className]) => {
         const b = make("button", word, className);
-        b.disabled = busy;
+        const date = $("day").value || today();
+        b.disabled = busy || date < SEM_START || date > SEM_END || date > today();
         b.onclick = () => change(() => db.from("attendance").insert(
           { code: subject.code, kind, units, present, day: $("day").value || today() }), true);
         row.append(b);
@@ -597,8 +673,8 @@ function renderHistory(subjects, mine) {
     }
     const subject = subjects.find(s => s.code === m.code);
     const row = make("div", "", "entry");
-    const status = make("b", m.present ? "Present" : "Absent");
-    status.style.color = m.present ? "var(--green)" : "var(--red)";
+    const status = make("b", statusText(m));
+    status.style.color = statusColour(m);
     const remove = make("button", "Remove");
     remove.disabled = busy;
     remove.onclick = () => {
@@ -620,7 +696,8 @@ async function load() {
   }
   if (error) { $("msg").textContent = "Could not load: " + error.message; return; }
   $("msg").textContent = "";
-  marks = data;
+  // Semester shuru hone se pehle ki entries nahi ginte
+  marks = String(profile.semester) === "2" ? data.filter(m => m.day >= SEM_START) : data;
   render();
 }
 
@@ -670,7 +747,7 @@ if (!window.supabase) {
     setTimeout(() => show(session), 0);
   });
   $("tab-login").onclick = () => setMode(false);
-  $("tab-signup").onclick = () => setMode(true);
+  $("tab-signup").onclick = $("go-signup").onclick = () => setMode(true);
   $("auth").onsubmit = e => { e.preventDefault(); submitAuth(); };
   $("editor").onsubmit = async e => {
     e.preventDefault();
