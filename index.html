@@ -5,52 +5,98 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Attendance Tracker</title>
 <style>
+  /* ===== Colors yahan se badlo ===== */
+  :root {
+    --bg: #f3f4fa;
+    --card: #ffffff;
+    --text: #1d1e2c;
+    --muted: #6b6d80;
+    --main: #4f46e5;
+    --green: #15803d;
+    --green-bg: #dcfce7;
+    --red: #b91c1c;
+    --red-bg: #fee2e2;
+  }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, sans-serif; max-width: 480px; margin: auto; padding: 16px; background: #f4f5f7; color: #1c1c1e; }
-  input, select, button { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid #ccc; }
-  button { cursor: pointer; background: #fff; }
-  .row { display: flex; gap: 8px; margin-bottom: 8px; }
-  .row > input, .row > select, .row > button.grow { flex: 1; min-width: 0; }
-  .card { background: #fff; border-radius: 12px; padding: 14px; margin-top: 12px; }
-  .top { display: flex; justify-content: space-between; font-weight: 600; }
-  .good { color: #137333; }
-  .low { color: #c5221f; }
-  .present { background: #e6f4ea; }
-  .absent { background: #fce8e6; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--main); color: #fff; padding: 20px 16px; text-align: center; }
+  header h1 { margin: 0; font-size: 1.4rem; }
+  header p { margin: 4px 0 0; opacity: .85; font-size: .9rem; }
+  main { max-width: 480px; margin: auto; padding: 16px; }
+  input, button { font: inherit; padding: 10px 14px; border: 0; border-radius: 10px; cursor: pointer; }
+  input { width: 100%; padding: 12px; border: 1px solid #d5d7e3; border-radius: 10px; margin-top: 10px; }
+  button:disabled { opacity: .5; }
+  .link { background: none; color: var(--main); }
+  [hidden] { display: none !important; }
+  .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 12px; }
+  #email-label { font-size: .9rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  #msg { color: var(--red); text-align: center; font-size: .9rem; }
+  .main-btn { background: var(--main); color: #fff; }
+  .card { background: var(--card); border-radius: 16px; padding: 16px; margin-top: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .top { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; }
+  .bar { height: 8px; background: #e6e7f0; border-radius: 8px; margin: 10px 0; overflow: hidden; }
+  .bar div { height: 100%; }
+  .info { font-size: .9rem; color: var(--muted); margin: 0 0 12px; }
+  .part { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .part span { flex: 1; font-size: .9rem; }
+  .part small { display: block; color: var(--muted); }
+  .present { background: var(--green-bg); color: var(--green); font-weight: 600; }
+  .absent { background: var(--red-bg); color: var(--red); font-weight: 600; }
+  .undo { margin-top: 12px; background: none; color: var(--muted); padding: 4px 0; text-decoration: underline; }
 </style>
 </head>
 <body>
-<h2>Attendance Tracker</h2>
+<header>
+  <h1>Attendance Tracker</h1>
+  <p>2nd Semester · Minimum 75%</p>
+</header>
 
-<div class="row">
-  <select id="person"></select>
-  <button id="addPerson">+ Roommate</button>
-</div>
-<div class="row">
-  <input id="subject" placeholder="Subject ka naam">
-  <button id="addSubject">Add</button>
-</div>
-<div class="row">
-  <label>Minimum % <input id="target" type="number" min="1" max="99" style="width:80px"></label>
-</div>
-<div id="list"></div>
+<main>
+  <p id="msg" role="alert"></p>
 
+  <form class="card" id="auth">
+    <strong>Student Login</strong>
+    <input id="email" type="email" placeholder="Email" autocomplete="email" required>
+    <input id="password" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password" minlength="6" required>
+    <div class="row">
+      <button class="main-btn" type="submit">Log in</button>
+      <button class="link" type="button" id="signup">Create account</button>
+    </div>
+  </form>
+
+  <section id="app" hidden>
+    <div class="row">
+      <span id="email-label"></span>
+      <button class="link" id="logout">Log out</button>
+    </div>
+    <div class="card" id="overall"></div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const KEY = "attendanceData";
+// ===== Apni Supabase details yahan daalo =====
+const SUPABASE_URL = "PASTE_PROJECT_URL";
+const SUPABASE_KEY = "PASTE_PUBLISHABLE_KEY";
 
-// Data load karo (pehli baar ho to default)
-let data = { target: 75, current: 0, people: [{ name: "Me", subjects: [] }] };
-try {
-  data = JSON.parse(localStorage.getItem(KEY)) || data;
-} catch (e) {}
+const MIN = 75;
+
+// units = ek baar mark karne par kitni classes ginti hain
+const SUBJECTS = [
+  { name: "Engineering Mathematics-II", parts: [{ name: "Class", units: 1 }, { name: "Tutorial", units: 1 }] },
+  { name: "Engineering Physics",        parts: [{ name: "Class", units: 1 }, { name: "Lab", units: 2 }] },
+  { name: "Introduction to C Programming", parts: [{ name: "Class", units: 1 }, { name: "Lab", units: 2 }] },
+  { name: "Electronics Workshop",       parts: [{ name: "Class", units: 1 }, { name: "Lab", units: 4 }] },
+  { name: "Universal Human Values",     parts: [{ name: "Class", units: 1 }, { name: "Lab", units: 2 }] }
+];
 
 const $ = id => document.getElementById(id);
 
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
-}
+let db = null;
+let marks = [];      // logged-in student ki saari entries
+let busy = false;
 
-// Chhota helper: naya HTML element banata hai
 function make(tag, text, className) {
   const el = document.createElement(tag);
   if (text) el.textContent = text;
@@ -58,79 +104,156 @@ function make(tag, text, className) {
   return el;
 }
 
-function message(present, total) {
-  const t = data.target;
-  if (total === 0) return "Abhi koi class mark nahi hui";
-  if (present * 100 >= t * total) {
-    const bunk = Math.floor((100 * present - t * total) / t);
-    return "Aap " + bunk + " class chhod sakte ho";
-  }
-  const need = Math.ceil((t * total - 100 * present) / (100 - t));
-  return "Lagataar " + need + " class attend karni hongi";
+function count(subject, history) {
+  let present = 0, total = 0;
+  history.forEach(h => {
+    const units = subject.parts[h.part].units;
+    total += units;
+    if (h.present) present += units;
+  });
+  return { present, total, percent: total ? present * 100 / total : 0 };
+}
+
+function message(subject, present, total) {
+  if (total === 0) return "No classes marked yet";
+  const safe = present * 100 >= MIN * total;
+  // safe: kitni units chhod sakte ho, warna: kitni units chahiye
+  const units = safe
+    ? Math.floor((100 * present - MIN * total) / MIN)
+    : Math.ceil((MIN * total - 100 * present) / (100 - MIN));
+
+  const options = subject.parts.map(p => {
+    const n = safe ? Math.floor(units / p.units) : Math.ceil(units / p.units);
+    return n + " " + p.name;
+  }).join(" or ");
+
+  return safe ? "You can miss: " + options : "To reach " + MIN + "%, attend: " + options;
+}
+
+function bar(percent) {
+  const outer = make("div", "", "bar");
+  const inner = make("div");
+  inner.style.width = percent + "%";
+  inner.style.background = percent >= MIN ? "var(--green)" : "var(--red)";
+  outer.append(inner);
+  return outer;
+}
+
+function heading(title, result) {
+  const top = make("div", "", "top");
+  const value = make("span", result.total ? result.percent.toFixed(1) + "%" : "--");
+  if (result.total) value.style.color = result.percent >= MIN ? "var(--green)" : "var(--red)";
+  top.append(make("span", title), value);
+  return top;
 }
 
 function render() {
-  $("person").replaceChildren(...data.people.map((p, i) => new Option(p.name, i)));
-  $("person").value = data.current;
-  $("target").value = data.target;
-
-  const subjects = data.people[data.current].subjects;
   $("list").replaceChildren();
+  let allPresent = 0, allTotal = 0;
 
-  subjects.forEach((s, index) => {
-    const total = s.history.length;
-    const present = s.history.filter(x => x === "P").length;
-    const percent = total ? (present / total) * 100 : 0;
-    const ok = present * 100 >= data.target * total;
+  SUBJECTS.forEach((subject, i) => {
+    const history = marks.filter(m => m.subject === i);
+    const result = count(subject, history);
+    allPresent += result.present;
+    allTotal += result.total;
 
     const card = make("div", "", "card");
-    const top = make("div", "", "top");
-    top.append(make("span", s.name), make("span", percent.toFixed(1) + "%", ok ? "good" : "low"));
+    card.append(
+      heading(subject.name, result),
+      bar(result.percent),
+      make("p", result.present + "/" + result.total + " · " + message(subject, result.present, result.total), "info")
+    );
 
-    const info = make("p", present + "/" + total + " classes. " + message(present, total));
+    subject.parts.forEach((part, partIndex) => {
+      const mine = history.filter(h => h.part === partIndex);
+      const attended = mine.filter(h => h.present).length;
 
-    const buttons = make("div", "", "row");
-    const addButton = (label, className, action) => {
-      const b = make("button", label, className);
-      b.onclick = () => { action(); save(); render(); };
-      buttons.append(b);
-    };
-    addButton("Present", "grow present", () => s.history.push("P"));
-    addButton("Absent", "grow absent", () => s.history.push("A"));
-    addButton("Undo", "", () => s.history.pop());
-    addButton("Delete", "", () => {
-      if (confirm(s.name + " delete karein?")) subjects.splice(index, 1);
+      const row = make("div", "", "part");
+      const label = make("span", part.name + (part.units > 1 ? " (" + part.units + " classes)" : ""));
+      label.append(make("small", "Attended " + attended + "/" + mine.length));
+      row.append(label);
+
+      [["Present", true, "present"], ["Absent", false, "absent"]].forEach(([text, present, className]) => {
+        const b = make("button", text, className);
+        b.disabled = busy;
+        b.onclick = () => change(() =>
+          db.from("marks").insert({ subject: i, part: partIndex, present: present }));
+        row.append(b);
+      });
+      card.append(row);
     });
 
-    card.append(top, info, buttons);
+    if (history.length) {
+      const last = history[history.length - 1];
+      const undo = make("button", "Undo: " + subject.parts[last.part].name + " " + (last.present ? "Present" : "Absent"), "undo");
+      undo.disabled = busy;
+      undo.onclick = () => change(() => db.from("marks").delete().eq("id", last.id));
+      card.append(undo);
+    }
     $("list").append(card);
   });
+
+  const total = { present: allPresent, total: allTotal, percent: allTotal ? allPresent * 100 / allTotal : 0 };
+  $("overall").replaceChildren(heading("Overall", total), bar(total.percent));
 }
 
-$("person").onchange = e => { data.current = Number(e.target.value); save(); render(); };
+// Database se is student ki entries lao
+async function load() {
+  const { data, error } = await db.from("marks").select("*").order("id");
+  if (error) { $("msg").textContent = "Could not load: " + error.message; return; }
+  marks = data;
+  render();
+}
 
-$("addPerson").onclick = () => {
-  const name = (prompt("Roommate ka naam?") || "").trim();
-  if (!name) return;
-  data.people.push({ name: name, subjects: [] });
-  data.current = data.people.length - 1;
-  save(); render();
-};
+// Koi bhi badlav: save karo, phir dobara load karo
+async function change(action) {
+  if (busy) return;
+  busy = true; render();
+  const { error } = await action();
+  $("msg").textContent = error ? "Could not save: " + error.message : "";
+  await load();
+  busy = false; render();
+}
 
-$("addSubject").onclick = () => {
-  const name = $("subject").value.trim();
-  if (!name) return;
-  data.people[data.current].subjects.push({ name: name, history: [] });
-  $("subject").value = "";
-  save(); render();
-};
+function show(session) {
+  $("auth").hidden = !!session;
+  $("app").hidden = !session;
+  marks = [];
+  if (session) {
+    $("email-label").textContent = session.user.email;
+    render();
+    load();
+  }
+}
 
-$("target").onchange = e => {
-  data.target = Math.min(99, Math.max(1, Number(e.target.value) || 75));
-  save(); render();
-};
+async function login(isNew) {
+  if (!$("auth").reportValidity()) return;
+  $("msg").textContent = "";
+  const details = { email: $("email").value.trim(), password: $("password").value };
+  const { data, error } = isNew
+    ? await db.auth.signUp(details)
+    : await db.auth.signInWithPassword(details);
+  if (error) $("msg").textContent = error.message;
+  else if (!data.session) $("msg").textContent = "Check your email to confirm your account.";
+  else $("password").value = "";
+}
 
-render();
+if (SUPABASE_URL.startsWith("PASTE") || !window.supabase) {
+  $("msg").textContent = "Setup incomplete: database is not connected.";
+  $("auth").hidden = true;
+} else {
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  let userId;
+  db.auth.onAuthStateChange((event, session) => {
+    const id = session ? session.user.id : null;
+    if (id === userId) return;
+    userId = id;
+    setTimeout(() => show(session), 0);
+  });
+  $("auth").onsubmit = e => { e.preventDefault(); login(false); };
+  $("signup").onclick = () => login(true);
+  $("logout").onclick = () => db.auth.signOut();
+}
 </script>
 </body>
 </html>
