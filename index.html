@@ -4,99 +4,252 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Attendance Tracker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap">
 <style>
   /* ===== Colors yahan se badlo ===== */
-  :root {
-    --bg: #f3f4fa;
-    --card: #ffffff;
-    --text: #1d1e2c;
-    --muted: #6b6d80;
-    --main: #4f46e5;
-    --green: #15803d;
-    --green-bg: #dcfce7;
-    --red: #b91c1c;
-    --red-bg: #fee2e2;
-  }
+  :root { --bg:#0b0c14; --card:#141623; --field:#1b1e2e; --line:#2a2e44; --text:#f1f2f8; --muted:#9a9fb8;
+          --main:#5b4cf0; --accent:#8b93ff; --green:#4ade80; --red:#f87171; color-scheme: dark; }
+  :root.light { --bg:#f4f5fb; --card:#fff; --field:#eef0f8; --line:#dfe2ef; --text:#171a2e; --muted:#5f6480;
+                --accent:#4f46e5; --green:#15803d; --red:#c02626; color-scheme: light; }
+  :root.light body { background:var(--bg); }
+  :root.light .present { background:#e3f8ea; }
+  :root.light .absent { background:#fdeaea; }
+  .primary { color:#fff !important; }
+  #theme { margin-left:auto; font-size:1.1rem; }
+  #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); display:flex; align-items:center; gap:14px; white-space:nowrap;
+           background:var(--card); border:1px solid var(--line); border-radius:14px; padding:8px 8px 8px 16px; box-shadow:0 10px 30px rgba(0,0,0,.3); }
+  .slot { margin-top:12px; }
+  .slot .part { margin-top:10px; }
+  #all-present { margin:0 0 4px; }
+  .link { display:block; margin:12px auto 0; background:none; color:var(--accent); }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
-  header { background: var(--main); color: #fff; padding: 20px 16px; text-align: center; }
-  header h1 { margin: 0; font-size: 1.4rem; }
-  header p { margin: 4px 0 0; opacity: .85; font-size: .9rem; }
-  main { max-width: 480px; margin: auto; padding: 16px; }
-  input, button { font: inherit; padding: 10px 14px; border: 0; border-radius: 10px; cursor: pointer; }
-  input { width: 100%; padding: 12px; border: 1px solid #d5d7e3; border-radius: 10px; margin-top: 10px; }
-  button:disabled { opacity: .5; }
-  .link { background: none; color: var(--main); }
-  .wide { width: 100%; margin-top: 12px; }
-  .switch { width: 100%; margin-top: 12px; background: var(--card); color: var(--main); border: 2px solid var(--main); font-weight: 600; }
   [hidden] { display: none !important; }
-  .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 12px; }
-  #email-label { font-size: .9rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
-  #msg { color: var(--red); text-align: center; font-size: .9rem; }
-  .main-btn { background: var(--main); color: #fff; }
-  .card { background: var(--card); border-radius: 16px; padding: 16px; margin-top: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
-  .top { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; }
-  .bar { height: 8px; background: #e6e7f0; border-radius: 8px; margin: 10px 0; overflow: hidden; }
-  .bar div { height: 100%; }
-  .info { font-size: .9rem; color: var(--muted); margin: 0 0 12px; }
-  .part { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-  .part span { flex: 1; font-size: .9rem; }
-  .part small { display: block; color: var(--muted); }
-  .present { background: var(--green-bg); color: var(--green); font-weight: 600; }
-  .absent { background: var(--red-bg); color: var(--red); font-weight: 600; }
-  .undo { margin-top: 12px; background: none; color: var(--muted); padding: 4px 0; text-decoration: underline; }
+  body { margin:0; font-family:"Plus Jakarta Sans",system-ui,sans-serif; color:var(--text); min-height:100vh;
+         background: radial-gradient(900px 400px at 50% -100px, #23245a 0%, var(--bg) 70%) var(--bg) no-repeat; }
+  header { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line); }
+  .logo { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-size:1.3rem; background:linear-gradient(135deg,var(--main),#0ea5e9); }
+  header b { font-size:1.15rem; }
+  header small { display:block; color:var(--muted); font-size:.72rem; }
+  main { max-width:900px; margin:auto; padding:20px 16px 48px; }
+  h1 { text-align:center; font-size:1.7rem; margin:8px 0 4px; }
+  .sub { text-align:center; color:var(--muted); margin:0 0 20px; font-size:.9rem; }
+
+  input, select, button { font:inherit; border-radius:12px; }
+  input, select { width:100%; padding:13px; background:var(--field); color:var(--text); border:1px solid var(--line); margin-top:6px; }
+  button { border:0; padding:10px 14px; cursor:pointer; font-weight:600; color:var(--text); background:var(--field); }
+  button:hover { filter:brightness(1.15); }
+  button:disabled { opacity:.5; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  label { display:block; margin-top:14px; font-size:.85rem; font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:20px; }
+  .narrow { max-width:420px; margin:auto; }
+  .primary { width:100%; margin-top:18px; padding:14px; background:var(--main); }
+  .tabs { display:flex; gap:4px; padding:4px; background:var(--field); border-radius:14px; }
+  .tabs button { flex:1; background:none; color:var(--muted); }
+  .tabs button.on { background:var(--line); color:var(--text); }
+  .pass { position:relative; }
+  .pass input { padding-right:52px; }
+  #eye { position:absolute; right:6px; top:50%; transform:translateY(calc(-50% + 3px)); background:none; }
+  #auth-error { color:var(--red); font-size:.9rem; font-weight:600; margin:12px 0 0; }
+  input.wrong { border-color:var(--red); }
+  #msg { color:var(--red); text-align:center; font-weight:600; }
+
+  .row { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .muted { color:var(--muted); font-size:.85rem; margin:4px 0 0; }
+  #overall { display:flex; align-items:center; gap:18px; margin-bottom:16px; }
+  .ring { width:96px; height:96px; flex:none; border-radius:50%; display:grid; place-items:center; }
+  .ring b { width:74px; height:74px; border-radius:50%; background:var(--card); display:grid; place-items:center; }
+  h2 { margin:0; font-size:1.05rem; }
+  #list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr)); gap:16px; align-items:start; margin-top:16px; }
+  .top { display:flex; justify-content:space-between; gap:10px; font-weight:800; }
+  .top span:last-child { white-space:nowrap; }
+  .bar { height:8px; background:var(--line); border-radius:8px; margin:12px 0; overflow:hidden; }
+  .bar div { height:100%; }
+  .part { display:flex; align-items:center; gap:8px; padding-top:12px; margin-top:12px; border-top:1px solid var(--line); }
+  .part span { flex:1; font-size:.9rem; font-weight:600; }
+  .part small { display:block; color:var(--muted); font-weight:400; }
+  .present { background:#143524; color:var(--green); }
+  .absent { background:#3a1a21; color:var(--red); }
+  .hero { text-align:center; margin-bottom:16px; }
+  .avatar { width:76px; height:76px; margin:0 auto 10px; border-radius:22px; display:grid; place-items:center; font-size:1.8rem; font-weight:800;
+            background:linear-gradient(135deg,var(--main),#0ea5e9); box-shadow:0 10px 30px rgba(91,76,240,.35); }
+  .hero h1 { margin:0; font-size:1.5rem; }
+  #views { margin-bottom:16px; }
+  #stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px 6px; text-align:center; }
+  .stat b { display:block; font-size:1.4rem; }
+  .stat small { color:var(--muted); font-size:.75rem; }
+  #history-view .primary { margin:0 0 16px; }
+  #profile-view dl { display:grid; grid-template-columns:auto 1fr; gap:10px 16px; margin:0 0 6px; font-size:.9rem; }
+  #profile-view dt { color:var(--muted); }
+  #profile-view dd { margin:0; text-align:right; overflow-wrap:anywhere; }
+  #profile-view button { width:100%; margin-top:10px; }
+  #history { margin-top:0; }
+  #history h3 { margin:18px 0 0; font-size:.88rem; color:var(--accent); }
+  .entry { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:.85rem; }
+  .entry span { flex:1; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Attendance Tracker</h1>
-  <p>2nd Semester · Minimum 75%</p>
+  <div class="logo">🎓</div>
+  <div><b>Attendance Tracker</b><small>Unofficial student tool · MMMUT Gorakhpur</small></div>
+  <button type="button" id="theme" aria-label="Change theme">🌓</button>
 </header>
 
 <main>
   <p id="msg" role="alert"></p>
 
-  <form class="card" id="auth">
-    <strong id="title">Log in</strong>
-    <input id="name" type="text" placeholder="Your name" autocomplete="name" hidden disabled required>
-    <input id="email" type="email" placeholder="Email" autocomplete="email" required>
-    <input id="password" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password" minlength="6" required>
-    <button class="main-btn wide" type="submit" id="submit">Log in</button>
-    <button class="switch" type="button" id="signup">Create new account</button>
+  <section id="guest">
+    <h1>Track your attendance</h1>
+    <p class="sub">Know your percentage before it becomes a problem</p>
+    <form class="card narrow" id="auth">
+      <div class="tabs">
+        <button type="button" id="tab-login" class="on">Log In</button>
+        <button type="button" id="tab-signup">New Student Sign Up</button>
+      </div>
+      <div id="signup-slot"></div>
+      <label>Email <input id="email" type="email" autocomplete="email" required></label>
+      <label>Password
+        <div class="pass">
+          <input id="password" type="password" minlength="6" placeholder="Minimum 6 characters" required>
+          <button type="button" id="eye" aria-label="Show password">👁️</button>
+        </div>
+      </label>
+      <p id="auth-error" role="alert"></p>
+      <button class="primary" id="submit" type="submit">Log In</button>
+      <button type="button" class="link" id="forgot">Forgot password?</button>
+      <p class="muted" style="text-align:center">Your details are stored only to save your attendance.</p>
+    </form>
+  </section>
+
+  <form class="card narrow" id="editor" hidden>
+    <h2>Your details</h2>
+    <div id="edit-slot"></div>
+    <button class="primary" type="submit">Save</button>
   </form>
 
   <section id="app" hidden>
-    <div class="row">
-      <span id="email-label"></span>
-      <button class="link" id="logout">Log out</button>
+    <div class="hero">
+      <div class="avatar" id="avatar"></div>
+      <h1 id="who"></h1>
+      <p class="muted" id="details"></p>
     </div>
-    <div class="card" id="overall"></div>
-    <div id="list"></div>
+    <div class="tabs" id="views">
+      <button type="button" data-view="today-view" class="on">✅ Today</button>
+      <button type="button" data-view="subjects-view">📚 Subjects</button>
+      <button type="button" data-view="history-view">🗓️ History</button>
+      <button type="button" data-view="profile-view">👤 Profile</button>
+    </div>
+
+    <div id="today-view">
+      <div id="tools"><label class="card">Marking attendance for <input type="date" id="day"></label></div>
+      <div id="today"></div>
+    </div>
+
+    <div id="subjects-view" hidden>
+      <div class="card" id="overall"></div>
+      <div id="stats"></div>
+      
+      <div id="list"></div>
+    </div>
+
+    <div id="history-view" hidden>
+      <button class="primary" id="download" type="button">⬇️ Download history (CSV)</button>
+      <div class="card" id="history"></div>
+    </div>
+
+    <div id="profile-view" class="card narrow" hidden>
+      <dl id="info"></dl>
+      <label>New password <input id="new-password" type="password" placeholder="Minimum 6 characters"></label>
+      <button id="change-password" type="button">Change password</button>
+      <p class="muted" id="password-note" role="status"></p>
+      <button id="edit">Edit details</button>
+      <button id="logout" class="absent">Log out</button>
+    </div>
   </section>
 </main>
+<div id="toast" role="status" hidden><span>Saved ✓</span><button type="button" id="undo">Undo</button></div>
+
+<!-- Signup aur Edit dono me yahi fields use hote hain -->
+<div id="fields" hidden>
+  <label>Full name <input id="name" autocomplete="name" required></label>
+  <label>Roll number (optional) <input id="roll"></label>
+  <label>Course <select id="course" required></select></label>
+  <label id="branch-label">Branch <select id="branch" required></select></label>
+  <label>Year <select id="batch" required></select></label>
+  <label>Semester <select id="semester" required></select></label>
+  <label>Section <select id="section" required></select></label>
+  <label>Lab / Tutorial group <select id="group" required></select></label>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-// ===== Apni Supabase details yahan daalo =====
 const SUPABASE_URL = "https://ujelwxwufnsvhhdqcgon.supabase.co";
 const SUPABASE_KEY = "sb_publishable__lPlWssk4hTHiSeKKPYhqQ_SbCffFWS";
-
 const MIN = 75;
 
-// units = ek baar mark karne par kitni classes ginti hain
-const SUBJECTS = [
-  { name: "Engineering Mathematics-II", parts: [{ name: "Class", units: 1 }, { name: "Tutorial", units: 1 }] },
-  { name: "Engineering Physics",        parts: [{ name: "Class", units: 1 }, { name: "Lab", units: 2 }] },
-  { name: "Introduction to C Programming", parts: [{ name: "Class", units: 1 }, { name: "Lab", units: 2 }] },
-  { name: "Electronics Workshop",       parts: [{ name: "Class", units: 1 }, { name: "Lab", units: 4 }] },
-  { name: "Universal Human Values",     parts: [{ name: "Class", units: 1 }, { name: "Lab", units: 2 }] }
-];
+const COURSES = {
+  BTECH:  "B.Tech (Bachelor of Technology)",
+  BBA:    "BBA (Bachelor of Business Administration)",
+  BPHARM: "B.Pharm (Bachelor of Pharmacy)"
+};
+const BRANCHES = {
+  CSE: "CSE (Computer Science and Engineering)",
+  IT:  "IT (Information Technology)",
+  ECE: "ECE (Electronics and Communication Engineering)",
+  IOT: "ECE-IOT (Electronics and Communication, Internet of Things)",
+  EE:  "EE (Electrical Engineering)",
+  ME:  "ME (Mechanical Engineering)",
+  CHE: "CHE (Chemical Engineering)",
+  CE:  "CE (Civil Engineering)"
+};
+
+// [code, naam, class, tutorial, lab periods]  (timetable ke L-T-P se)
+const maths   = ["BSM-160", "Engineering Mathematics-II", 1, 1, 0];
+const physics = ["BSM-181", "Engineering Physics", 1, 0, 2];
+const cprog   = ["BCS-160", "Introduction to C Programming", 1, 0, 2];
+const uhv     = ["BHS-151", "Universal Human Values", 1, 1, 0];
+const green   = ["BSM-190", "Environmental Science and Green Chemistry", 1, 0, 2];
+const bee     = ["BEE-160", "Basic Electrical Engineering", 1, 0, 2];
+const writing = ["BHS-152", "Technical Writing and Professional Communication", 1, 1, 2];
+const graphics= ["BME-157A", "Engineering Graphics with AutoCAD", 1, 0, 2];
+const lab = (code, name, periods) => [code, name, 0, 0, periods];
+const ece = [maths, physics, cprog, ["BEC-157", "Electronics Workshop", 1, 0, 4], uhv, lab("BEC-170", "Design Thinking in Electronics & Communication", 2)];
+const bba = (code, name, tut = 1) => [code, name, 1, tut, 0];
+const theory = (code, name) => [code, name, 1, 0, 0];
+
+// Har course/branch ke subjects: SUBJECTS[key][semester]
+const SUBJECTS = {
+  ECE: { 2: ece },
+  IOT: { 2: ece },
+  CSE: { 2: [maths, green, bee, ["BCS-161", "Web Designing-2", 1, 0, 4], writing, lab("BCS-162", "Design Thinking in Information & Understanding", 2)] },
+  IT:  { 2: [maths, green, bee, ["BIT-154", "Object Oriented Programming with C++", 1, 0, 4], writing, lab("BIT-155", "Design Thinking for Software Development", 2)] },
+  EE:  { 2: [maths, physics, cprog, ["BEE-159", "Basics of Electrical Machines & Protective Equipments", 1, 0, 4], uhv, lab("BEE-161", "Design Thinking in Electrical Systems", 2)] },
+  ME:  { 2: [maths, physics, ["BIT-156", "Programming in C", 1, 0, 2], graphics, uhv, lab("BME-158", "Engineering Innovation & Design", 2)] },
+  CHE: { 2: [maths, green, bee, graphics, writing, lab("BCH-124", "Creativity for Chemical Engineers", 2)] },
+  CE:  { 2: [maths, green, bee, ["BCE-161", "Building Planning and Drawing", 1, 0, 4], writing, lab("BCE-162", "Design Thinking in Civil Engineering", 2)] },
+  BBA: { 2: [bba("BBA-155", "Basics of Managerial Economics"), bba("BBA-156", "Basics of Marketing"),
+             bba("BBA-157", "Human Behavior and Organization"), bba("BIT-159", "Fundamental of Computer Applications"),
+             bba("BSM-145", "Environmental Studies"), bba("AUC-110", "Logical Research", 0)] },
+  BPHARM: { 2: [theory("BPT201T", "Applied Biostatistics and Data Analytics"), theory("BPT202T", "Biochemistry (Theory)"),
+             theory("BPT203T", "Human Anatomy, Physiology & Pathophysiology II (Theory)"),
+             theory("BPT204T", "Pharmaceutical Organic Chemistry (Theory)"),
+             theory("BPT205T", "Pharmacognosy and Phytochemistry (Theory)"), theory("BPT206T", "Physical Pharmaceutics (Theory)"),
+             lab("BPT207P", "Biochemistry (Practical)", 3), lab("BPT208P", "Human Anatomy & Physiology II (Practical)", 3),
+             lab("BPT209P", "Pharmaceutical Organic Chemistry (Practical)", 3), lab("BPT210P", "Pharmacognosy (Practical)", 3),
+             lab("BPT211P", "Physical Pharmaceutics (Practical)", 3), lab("BPT212P", "Mental Well-Being & Stress Management", 3)] }
+};
+
+// 2nd semester timetable: [course/branch][section][din 1=Mon] = [period, code, L/T/P, group (0 = sabke liye)]
+const TIMETABLE = {"CE":{"A":{"1":[[1,"BCE-162","P",1],[1,"BHS-152","P",2],[3,"BEE-160","P",1],[5,"BHS-152","L",0],[6,"BSM-190","P",1]],"2":[[1,"BCE-161","P",2],[1,"BHS-152","P",1],[5,"BCE-161","L",0],[6,"BSM-190","P",2]],"3":[[1,"BCE-161","P",1],[1,"BCE-162","P",2],[3,"BEE-160","P",2],[5,"BHS-152","L",0],[6,"BCE-161","L",0],[7,"BHS-152","T",1]],"4":[[1,"BSM-160","L",0],[2,"BEE-160","L",0],[3,"BSM-190","L",0],[4,"BSM-160","T",2]],"5":[[1,"BSM-160","L",0],[2,"BEE-160","L",0],[3,"BSM-190","L",0],[4,"BSM-160","T",1],[6,"BHS-152","T",2]],"6":[[1,"BSM-160","L",0],[2,"BEE-160","L",0],[3,"BSM-190","L",0]]},"B":{"1":[[1,"BSM-160","L",0],[2,"BEE-160","L",0],[3,"BSM-190","L",0],[5,"BCE-162","P",2],[5,"BHS-152","P",1]],"2":[[1,"BSM-160","L",0],[2,"BEE-160","L",0],[3,"BSM-190","L",0],[6,"BHS-152","T",2],[7,"BSM-160","T",2]],"3":[[1,"BSM-160","L",0],[2,"BEE-160","L",0],[3,"BSM-190","L",0],[4,"BHS-152","L",0]],"4":[[1,"BCE-161","P",2],[1,"BEE-160","P",1],[5,"BHS-152","L",0],[6,"BCE-161","L",0],[7,"BSM-160","T",1]],"5":[[1,"BCE-161","P",1],[1,"BHS-152","P",2],[5,"BCE-161","L",0],[6,"BSM-190","P",1]],"6":[[1,"BSM-190","P",2],[2,"BCE-162","P",1],[3,"BEE-160","P",2],[4,"BHS-152","T",1]]}},"CSE":{"A":{"1":[[1,"BCS-161","P",2],[1,"BEE-160","P",1],[3,"BSM-190","P",1],[5,"BSM-190","L",0],[6,"BHS-152","T",1],[7,"BSM-160","T",1]],"2":[[1,"BCS-161","P",1],[1,"BEE-160","P",2],[3,"BSM-190","P",2],[6,"BHS-152","L",0],[7,"BSM-160","T",2]],"3":[[1,"BCS-162","P",1],[3,"BCS-162","P",2],[3,"BHS-152","P",1],[5,"BCS-161","L",0],[6,"BSM-190","L",0],[7,"BHS-152","T",2]],"4":[[1,"BSM-160","L",0],[2,"BEE-160","L",0],[3,"BCS-161","L",0],[5,"BHS-152","P",2]],"5":[[1,"BHS-152","L",0],[2,"BEE-160","L",0],[3,"BSM-190","L",0]],"6":[[1,"BSM-160","L",0],[2,"BEE-160","L",0],[3,"BSM-160","L",0]]},"B":{"1":[[2,"BEE-160","L",0],[3,"BSM-160","L",0],[5,"BEE-160","P",1]],"2":[[1,"BHS-152","L",0],[2,"BEE-160","L",0],[3,"BSM-160","L",0],[4,"BHS-152","T",2],[5,"BSM-190","L",0],[6,"BEE-160","P",2]],"3":[[1,"BHS-152","L",0],[2,"BEE-160","L",0],[3,"BSM-160","L",0]],"4":[[1,"BCS-161","P",2],[1,"BCS-162","P",1],[3,"BSM-190","P",1],[5,"BSM-190","L",0],[6,"BCS-161","L",0],[7,"BSM-160","T",1]],"5":[[1,"BCS-161","P",1],[1,"BCS-162","P",2],[3,"BSM-190","P",2],[5,"BSM-190","L",0],[6,"BCS-161","L",0],[7,"BHS-152","T",1]],"6":[[1,"BHS-152","P",1],[4,"BSM-160","T",2]]},"C":{"1":[[1,"BCS-162","P",1],[3,"BHS-152","P",2],[5,"BEE-160","L",0]],"2":[[1,"BCS-161","P",2],[3,"BHS-152","P",1],[5,"BEE-160","P",2]],"3":[[1,"BCS-161","P",1],[1,"BSM-190","P",2],[3,"BCS-162","P",2],[5,"BEE-160","L",0],[6,"BCS-161","L",0],[7,"BHS-152","T",2]],"4":[[1,"BSM-160","L",0],[2,"BSM-190","L",0],[3,"BCS-161","L",0],[4,"BEE-160","L",0],[5,"BHS-152","L",0],[6,"BSM-160","T",2]],"5":[[1,"BSM-160","L",0],[2,"BSM-190","L",0],[3,"BHS-152","L",0],[4,"BSM-190","P",2],[5,"BEE-160","P",1],[7,"BSM-160","T",1]],"6":[[1,"BSM-160","L",0],[2,"BSM-190","L",0],[3,"BHS-152","T",1]]},"D":{"1":[[1,"BSM-160","L",0],[2,"BSM-190","L",0],[3,"BCS-161","L",0],[6,"BEE-160","L",0],[7,"BHS-152","T",2]],"2":[[1,"BSM-160","L",0],[2,"BSM-190","L",0],[3,"BHS-152","L",0],[4,"BSM-160","T",2],[6,"BEE-160","L",0],[7,"BHS-152","T",1]],"3":[[1,"BSM-160","L",0],[2,"BSM-190","L",0],[3,"BHS-152","L",0]],"4":[[1,"BHS-152","P",1],[1,"BSM-190","P",2],[3,"BCS-162","P",1],[3,"BHS-152","P",2],[5,"BSM-190","P",1],[7,"BEE-160","L",0]],"5":[[1,"BCS-161","P",1],[1,"BEE-160","P",2],[3,"BCS-162","P",2],[5,"BCS-161","L",0]],"6":[[1,"BCS-161","P",2],[1,"BEE-160","P",1],[4,"BSM-160","T",1]]}},"CHE":{"A":{"1":[[1,"BSM-160","L",0],[2,"BSM-190","L",0],[3,"BHS-152","L",0],[4,"BEE-160","L",0]],"2":[[1,"BCH-124","P",2],[3,"BME-157A","P",1],[5,"BEE-160","L",0],[6,"BME-157A","L",0]],"3":[[1,"BEE-160","P",2],[3,"BSM-190","P",1],[4,"BHS-152","P",1],[6,"BSM-190","P",2]],"4":[[1,"BSM-160","L",0],[2,"BSM-190","L",0],[3,"BHS-152","L",0],[4,"BEE-160","L",0],[5,"BHS-152","T",2],[6,"BEE-160","P",1]],"5":[[1,"BSM-160","L",0],[2,"BSM-190","L",0],[3,"BHS-152","P",2],[5,"BME-157A","L",0],[6,"BSM-160","T",2],[7,"BHS-152","T",1]],"6":[[1,"BCH-124","P",1],[1,"BME-157A","P",2],[3,"BME-157A","L",0],[4,"BSM-160","T",1]]}},"EE":{"A":{"1":[[1,"BEE-159","P",1],[1,"BEE-161","P",2],[3,"BCS-160","P",2],[5,"BCS-160","P",1],[7,"BHS-151","L",0]],"2":[[1,"BEE-159","P",2],[1,"BEE-161","P",1],[5,"BSM-160","T",1],[6,"BCS-160","L",0],[7,"BHS-151","T",1]],"3":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[4,"BHS-151","L",0],[6,"BHS-151","T",2],[7,"BSM-160","T",2]],"4":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BEE-159","L",0],[4,"BHS-151","L",0]],"5":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BEE-159","L",0],[4,"BCS-160","L",0],[5,"BSM-181","P",1]],"6":[[1,"BSM-181","P",2],[4,"BCS-160","L",0]]},"B":{"1":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BSM-160","T",1],[4,"BHS-151","L",0],[5,"BHS-151","T",2]],"2":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[4,"BCS-160","L",0]],"3":[[1,"BSM-181","P",1],[3,"BEE-159","L",0],[4,"BCS-160","L",0],[5,"BSM-181","L",0]],"4":[[1,"BEE-159","P",1],[1,"BEE-161","P",2],[3,"BCS-160","P",2],[5,"BSM-160","L",0],[6,"BSM-181","P",2]],"5":[[1,"BEE-159","P",2],[1,"BEE-161","P",1],[3,"BCS-160","P",1],[5,"BSM-160","T",2],[6,"BHS-151","L",0],[7,"BHS-151","T",1]],"6":[[1,"BCS-160","L",0],[2,"BHS-151","L",0],[3,"BEE-159","L",0]]}},"ECE":{"A":{"1":[[1,"BCS-160","P",2],[1,"BEC-157","P",1],[3,"BSM-181","P",2],[5,"BSM-160","T",2],[6,"BHS-151","L",0],[7,"BHS-151","T",1]],"2":[[1,"BCS-160","P",1],[1,"BEC-157","P",2],[3,"BSM-181","P",1],[5,"BEC-157","L",0],[6,"BHS-151","T",2],[7,"BSM-160","T",1]],"3":[[1,"BEC-170","P",2],[4,"BEC-157","L",0],[5,"BHS-151","L",0],[6,"BEC-170","P",1]],"4":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BCS-160","L",0],[4,"BHS-151","L",0]],"5":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BCS-160","L",0]],"6":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BCS-160","L",0]]},"B":{"1":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BCS-160","L",0],[4,"BHS-151","L",0]],"2":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BCS-160","L",0],[4,"BEC-157","L",0],[5,"BEC-170","P",1]],"3":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BCS-160","L",0]],"4":[[1,"BCS-160","P",2],[1,"BEC-157","P",1],[3,"BSM-181","P",2],[5,"BSM-160","T",2],[6,"BHS-151","L",0],[7,"BHS-151","T",1]],"5":[[1,"BCS-160","P",1],[1,"BEC-157","P",2],[3,"BSM-181","P",1],[5,"BHS-151","L",0],[6,"BSM-160","T",1],[7,"BHS-151","T",2]],"6":[[1,"BEC-170","P",2],[4,"BEC-157","L",0]]},"C":{"1":[[1,"BCS-160","L",0],[2,"BEC-157","L",0],[4,"BSM-181","L",0],[5,"BSM-160","L",0]],"2":[[1,"BCS-160","L",0],[2,"BHS-151","L",0],[3,"BSM-160","L",0],[4,"BEC-157","P",1],[4,"BSM-181","L",0],[5,"BSM-160","T",2]],"3":[[1,"BCS-160","L",0],[2,"BEC-157","L",0],[3,"BSM-160","L",0],[4,"BHS-151","T",1]],"4":[[1,"BEC-170","P",1],[1,"BSM-181","P",2],[3,"BHS-151","L",0],[5,"BCS-160","P",2],[6,"BSM-160","T",1]],"5":[[1,"BSM-181","L",0],[2,"BEC-170","P",2],[6,"BHS-151","T",2],[7,"BHS-151","L",0]],"6":[[1,"BCS-160","P",1],[1,"BEC-157","P",2],[3,"BSM-181","P",1]]}},"IOT":{"A":{"1":[[1,"BEC-170","P",2],[3,"BHS-151","L",0],[4,"BEC-157","P",1],[5,"BSM-181","P",2]],"2":[[1,"BEC-170","P",1],[3,"BCS-160","P",2],[6,"BSM-160","T",2],[7,"BHS-151","L",0]],"3":[[1,"BCS-160","P",1],[1,"BEC-157","P",2],[3,"BSM-181","P",1],[5,"BHS-151","T",2],[6,"BSM-160","T",1],[7,"BHS-151","L",0]],"4":[[1,"BSM-160","L",0],[2,"BCS-160","L",0],[4,"BSM-181","L",0],[5,"BEC-157","L",0]],"5":[[2,"BCS-160","L",0],[3,"BSM-160","L",0],[4,"BSM-181","L",0],[5,"BHS-151","T",1]],"6":[[1,"BEC-157","L",0],[2,"BCS-160","L",0],[3,"BSM-160","L",0],[4,"BSM-181","L",0]]}},"ME":{"A":{"1":[[1,"BME-157A","P",1],[1,"BSM-181","P",2],[5,"BME-157A","L",0],[6,"BHS-151","L",0]],"2":[[1,"BME-157A","P",2],[1,"BSM-181","P",1],[5,"BME-157A","L",0],[6,"BHS-151","T",2],[6,"BIT-156","P",1],[7,"BSM-160","T",2]],"3":[[1,"BIT-156","P",2],[1,"BME-158","P",1],[4,"BME-157A","L",0],[5,"BHS-151","L",0],[6,"BSM-160","T",1],[7,"BHS-151","T",1]],"4":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BIT-156","L",0],[4,"BHS-151","L",0],[5,"BME-158","P",2]],"5":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BIT-156","L",0]],"6":[[1,"BSM-160","L",0],[2,"BSM-181","L",0],[3,"BIT-156","L",0]]},"B":{"1":[[1,"BSM-181","L",0],[2,"BSM-160","L",0],[3,"BIT-156","L",0],[4,"BHS-151","L",0]],"2":[[1,"BSM-181","L",0],[2,"BSM-160","L",0],[3,"BIT-156","L",0],[4,"BHS-151","L",0]],"3":[[1,"BSM-181","L",0],[2,"BSM-160","L",0],[3,"BIT-156","L",0],[5,"BSM-181","P",2]],"4":[[1,"BME-157A","P",1],[1,"BME-158","P",2],[5,"BME-157A","L",0],[6,"BHS-151","T",1],[7,"BSM-160","T",1]],"5":[[1,"BME-157A","P",2],[1,"BSM-181","P",1],[4,"BHS-151","L",0],[5,"BME-157A","L",0],[6,"BHS-151","T",2],[6,"BIT-156","P",1],[7,"BSM-160","T",2]],"6":[[1,"BIT-156","P",2],[1,"BME-158","P",1],[4,"BME-157A","L",0]]}},"BBA":{"A":{"1":[[1,"BSM-145","L",0],[2,"BBA-155","L",0],[4,"BBA-156","L",0],[5,"BIT-159","T",1],[6,"BBA-157","L",0]],"2":[[1,"BSM-145","L",0],[2,"BBA-157","L",0],[4,"BBA-156","L",0],[5,"BIT-159","T",2],[6,"BBA-156","T",1]],"3":[[1,"BSM-145","L",0],[2,"BBA-157","T",1],[4,"BBA-156","L",0],[5,"BBA-157","L",0]],"4":[[1,"BBA-155","L",0],[3,"BBA-155","T",1],[4,"BIT-159","L",0],[5,"BBA-157","T",2],[6,"BSM-145","T",1]],"5":[[1,"BBA-155","L",0],[2,"AUC-110","L",0],[3,"BBA-155","T",2],[4,"BIT-159","L",0],[5,"BSM-145","T",2]],"6":[[2,"BBA-156","T",2],[3,"AUC-110","L",0],[4,"BIT-159","L",0]]},"B":{"1":[[1,"BBA-156","L",0],[2,"BBA-157","L",0],[4,"BBA-155","L",0],[6,"BSM-145","T",1],[7,"BIT-159","T",1]],"2":[[1,"BBA-156","L",0],[2,"BBA-157","L",0],[3,"BIT-159","L",0],[4,"BBA-155","L",0],[6,"BSM-145","T",2],[7,"BIT-159","T",2]],"3":[[1,"BBA-156","L",0],[2,"BIT-159","L",0],[3,"BBA-157","T",1],[4,"BBA-155","L",0],[5,"BBA-155","T",1],[6,"AUC-110","L",0]],"4":[[1,"BBA-157","L",0],[3,"BSM-145","L",0],[4,"BBA-157","T",2],[5,"BIT-159","L",0],[6,"BBA-156","T",1]],"5":[[2,"BBA-155","T",2],[3,"BSM-145","L",0],[4,"AUC-110","L",0]],"6":[[2,"BBA-156","T",2],[3,"BSM-145","L",0]]}},"IT":{"A":{"1":[[1,"BIT-155","P",2],[1,"BSM-190","P",1],[5,"BSM-160","L",0],[6,"BHS-152","T",1]],"2":[[1,"BIT-154","P",1],[1,"BSM-190","P",2],[3,"BEE-160","P",2],[5,"BSM-160","L",0],[6,"BHS-152","T",2]],"3":[[1,"BHS-152","P",1],[1,"BIT-154","P",2],[6,"BEE-160","P",1],[6,"BHS-152","P",2]],"4":[[1,"BHS-152","L",0],[2,"BSM-190","L",0],[3,"BEE-160","L",0],[4,"BSM-160","T",1],[5,"BIT-155","P",1]],"5":[[1,"BIT-154","L",0],[2,"BSM-190","L",0],[3,"BEE-160","L",0],[4,"BSM-160","T",2],[5,"BHS-152","L",0]],"6":[[1,"BIT-154","L",0],[2,"BSM-190","L",0],[3,"BEE-160","L",0],[4,"BSM-160","L",0]]},"B":{"1":[[1,"BIT-154","L",0],[2,"BSM-190","L",0],[3,"BEE-160","L",0],[4,"BSM-160","L",0],[5,"BIT-155","P",2]],"2":[[1,"BIT-154","L",0],[2,"BSM-190","L",0],[3,"BEE-160","L",0],[6,"BHS-152","P",2]],"3":[[1,"BSM-160","L",0],[2,"BSM-190","L",0],[3,"BEE-160","L",0],[6,"BSM-160","T",1],[7,"BHS-152","T",1]],"4":[[1,"BIT-154","P",2],[1,"BIT-155","P",1],[3,"BEE-160","P",1],[5,"BSM-160","L",0],[6,"BHS-152","T",2],[7,"BHS-152","L",0]],"5":[[1,"BIT-154","P",1],[1,"BSM-190","P",2],[3,"BEE-160","P",2],[5,"BHS-152","P",1],[6,"BSM-160","T",2]],"6":[[1,"BHS-152","L",0],[3,"BSM-190","P",1]]}},"BPHARM":{"A":{"1":[[1,"BPT202T","L",0],[2,"BPT205T","L",0],[3,"BPT201T","L",0],[4,"BPT206T","L",0],[5,"BPT207P","P",1],[5,"BPT208P","P",2],[5,"BPT209P","P",3],[5,"BPT210P","P",4]],"2":[[1,"BPT202T","L",0],[2,"BPT203T","L",0],[3,"BPT204T","L",0],[4,"BPT205T","L",0],[5,"BPT208P","P",1],[5,"BPT209P","P",2],[5,"BPT210P","P",3],[5,"BPT211P","P",4]],"3":[[1,"BPT206T","L",0],[2,"BPT204T","L",0],[3,"BPT202T","L",0],[4,"BPT201T","L",0],[5,"BPT207P","P",2],[5,"BPT208P","P",3],[5,"BPT209P","P",4],[5,"BPT211P","P",1]],"4":[[1,"BPT204T","L",0],[2,"BPT206T","L",0],[3,"BPT203T","L",0],[4,"BPT205T","L",0],[5,"BPT207P","P",4],[5,"BPT209P","P",1],[5,"BPT210P","P",2],[5,"BPT211P","P",3]],"5":[[1,"BPT205T","L",0],[2,"BPT203T","L",0],[3,"BPT212P","P",1],[3,"BPT212P","P",4],[5,"BPT207P","P",3],[5,"BPT208P","P",4],[5,"BPT210P","P",1],[5,"BPT211P","P",2]],"6":[[1,"BPT203T","L",0],[2,"BPT204T","L",0],[3,"BPT212P","P",2],[3,"BPT212P","P",3]]}}};
+const PERIODS = ["", "9:30", "10:20", "11:10", "12:00", "2:20", "3:10", "4:00"];
+const TYPE = { L: "Class", T: "Tutorial", P: "Lab" };
+
+const ZERO_CREDIT = ["BEC-170", "BCS-162", "BIT-155", "BEE-161", "BME-158", "BCH-124", "BCE-162"];
 
 const $ = id => document.getElementById(id);
-
-let db = null;
-let marks = [];      // logged-in student ki saari entries
-let busy = false;
+let db, profile = {}, marks = [], busy = false, isNew = false;
 
 function make(tag, text, className) {
   const el = document.createElement(tag);
@@ -105,166 +258,457 @@ function make(tag, text, className) {
   return el;
 }
 
-function count(subject, history) {
-  let present = 0, total = 0;
-  history.forEach(h => {
-    const units = subject.parts[h.part].units;
-    total += units;
-    if (h.present) present += units;
+function today() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+/* ---------- Signup / profile fields ---------- */
+function fill(select, entries) {
+  select.replaceChildren(new Option("Select", ""), ...entries.map(([value, text]) => new Option(text, value)));
+}
+
+function setupFields() {
+  fill($("course"), Object.entries(COURSES));
+  fill($("branch"), Object.entries(BRANCHES));
+  fill($("semester"), [1,2,3,4,5,6,7,8].map(n => [n, "Semester " + n]));
+  // Session July se shuru maana hai. Teeno course 4 saal ke hain.
+  const now = new Date();
+  const start = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+  fill($("batch"), ["1st", "2nd", "3rd", "4th"].map((year, i) => {
+    const batch = (start - i) + "-" + (start - i + 4);
+    return [batch, year + " Year (" + batch + ")"];
+  }));
+  $("course").onchange = $("branch").onchange = branchVisibility;
+}
+
+function branchVisibility() {
+  const show = $("course").value === "BTECH";
+  $("branch-label").hidden = !show;
+  $("branch").disabled = !show;
+  sectionOptions();
+}
+
+// Course/branch ke hisaab se section aur group ke option
+function sectionOptions() {
+  const course = $("course").value;
+  const key = course === "BTECH" ? $("branch").value : course;
+  const sections = Object.keys(TIMETABLE[key] || { A: 1 }).sort();
+  const keep = (select, entries) => { const old = select.value; fill(select, entries); select.value = entries.some(e => String(e[0]) === old) ? old : ""; };
+  keep($("section"), sections.map(x => [x, "Section " + x]));
+  keep($("group"), (course === "BPHARM" ? [1, 2, 3, 4] : [1, 2]).map(n => [n, course === "BBA" ? "T" + n : "P" + n + " / T" + n]));
+}
+
+const FIELDS = ["name", "roll", "course", "branch", "batch", "semester", "section", "group"];
+const readFields = () => Object.fromEntries(FIELDS.map(id => [id, $(id).disabled ? "" : $(id).value.trim()]));
+
+// Fields ko signup form ya edit form me le jao
+function moveFields(slot) {
+  $("fields").hidden = !slot;
+  const target = slot ? $(slot) : document.body;
+  target.append($("fields"));
+  $("fields").querySelectorAll("input, select").forEach(el => el.disabled = !slot);
+  if (slot) branchVisibility();
+}
+
+/* ---------- Login ---------- */
+function showError(text) {
+  $("auth-error").textContent = text;
+  $("email").classList.toggle("wrong", !!text);
+  $("password").classList.toggle("wrong", !!text);
+}
+
+function friendly(message) {
+  if (message.includes("Invalid login credentials")) return "Wrong email or password.";
+  if (message.includes("Email not confirmed")) return "Please confirm your email first. Check your inbox.";
+  if (message.includes("already registered")) return "This email already has an account. Please log in.";
+  return message;
+}
+
+function setMode(value) {
+  isNew = value;
+  showError("");
+  moveFields(isNew ? "signup-slot" : null);
+  $("tab-login").classList.toggle("on", !isNew);
+  $("tab-signup").classList.toggle("on", isNew);
+  $("submit").textContent = isNew ? "Create account" : "Log In";
+}
+
+async function submitAuth() {
+  showError("");
+  const details = { email: $("email").value.trim(), password: $("password").value };
+  if (isNew) details.options = { data: readFields() };
+  $("submit").disabled = true;
+  $("submit").textContent = "Please wait...";
+  try {
+    const timeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("No response from server. Check your internet.")), 15000));
+    const request = isNew ? db.auth.signUp(details) : db.auth.signInWithPassword(details);
+    const { data, error } = await Promise.race([request, timeout]);
+    if (error) showError(friendly(error.message));
+    else if (!data.session) showError("Check your email to confirm your account.");
+    else $("password").value = "";
+  } catch (e) {
+    showError(e.message);
+  }
+  $("submit").disabled = false;
+  $("submit").textContent = isNew ? "Create account" : "Log In";
+}
+
+/* ---------- Screens ---------- */
+function openEditor() {
+  $("app").hidden = true;
+  $("editor").hidden = false;
+  moveFields("edit-slot");
+  FIELDS.forEach(id => { $(id).value = profile[id] || ""; });
+  branchVisibility();
+  ["section", "group"].forEach(id => { $(id).value = profile[id] || ""; });
+}
+
+function showView(name) {
+  ["today-view", "subjects-view", "history-view", "profile-view"].forEach(id => { $(id).hidden = id !== name; });
+  document.querySelectorAll("#views button").forEach(b => b.classList.toggle("on", b.dataset.view === name));
+}
+
+function renderProfile() {
+  const rows = [["Name", profile.name], ["Roll number", profile.roll], ["Course", COURSES[profile.course]],
+    ["Branch", BRANCHES[profile.branch]], ["Batch", profile.batch], ["Semester", profile.semester],
+    ["Section", profile.section], ["Group", profile.group]];
+  $("info").replaceChildren(...rows.filter(r => r[1]).flatMap(([k, v]) => [make("dt", k), make("dd", v)]));
+  $("avatar").textContent = (profile.name || "?").charAt(0).toUpperCase();
+}
+
+// History ko Excel me khulne wali CSV file banao
+function download() {
+  const subjects = mySubjects();
+  const rows = [["Date", "Subject", "Type", "Status", "Classes"]];
+  [...marks].sort((a, b) => a.day.localeCompare(b.day)).forEach(m => {
+    const s = subjects.find(x => x.code === m.code);
+    if (s) rows.push([m.day, s.name, { L: "Class", T: "Tutorial", P: "Lab" }[m.kind], m.present ? "Present" : "Absent", m.units]);
   });
+  const csv = rows.map(r => r.map(v => '"' + v + '"').join(",")).join("\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  link.download = "attendance.csv";
+  link.click();
+}
+
+function openApp() {
+  renderProfile();
+  showView("today-view");
+  moveFields(null);
+  $("editor").hidden = true;
+  $("app").hidden = false;
+  $("who").textContent = profile.name;
+  $("details").textContent = [profile.course === "BTECH" ? "B.Tech " + profile.branch : profile.course === "BPHARM" ? "B.Pharm" : "BBA",
+    profile.batch, "Semester " + profile.semester,
+    "Sec " + profile.section, "Group " + profile.group, profile.roll].filter(Boolean).join(" · ");
+  $("day").value = $("day").max = today();
+  render();
+  load();
+}
+
+function show(session) {
+  marks = [];
+  toast(false);
+  $("new-password").value = $("password-note").textContent = "";
+  $("guest").hidden = !!session;
+  $("app").hidden = $("editor").hidden = true;
+  if (!session) { setMode(false); return; }
+  profile = session.user.user_metadata || {};
+  if (profile.course && profile.semester && profile.section && profile.group) openApp(); else openEditor();
+}
+
+/* ---------- Attendance ---------- */
+function mySubjects() {
+  const key = profile.course === "BTECH" ? profile.branch : profile.course;
+  return ((SUBJECTS[key] || {})[profile.semester] || []).map(([code, name, l, t, p]) => ({
+    code, name,
+    parts: [l && ["L", "Class", 1], t && ["T", "Tutorial", 1], p && ["P", "Lab", p]].filter(Boolean)
+  }));
+}
+
+function count(list) {
+  let present = 0, total = 0;
+  list.forEach(m => { total += m.units; if (m.present) present += m.units; });
   return { present, total, percent: total ? present * 100 / total : 0 };
 }
 
-function message(subject, present, total) {
-  if (total === 0) return "No classes marked yet";
-  const safe = present * 100 >= MIN * total;
-  // safe: kitni units chhod sakte ho, warna: kitni units chahiye
-  const units = safe
-    ? Math.floor((100 * present - MIN * total) / MIN)
-    : Math.ceil((MIN * total - 100 * present) / (100 - MIN));
-
-  const options = subject.parts.map(p => {
-    const n = safe ? Math.floor(units / p.units) : Math.ceil(units / p.units);
-    return n + " " + p.name;
-  }).join(" or ");
-
-  return safe ? "You can miss: " + options : "To reach " + MIN + "%, attend: " + options;
+function message(subject, r) {
+  if (!r.total) return "No classes marked yet";
+  const safe = r.present * 100 >= MIN * r.total;
+  const units = safe ? Math.floor((100 * r.present - MIN * r.total) / MIN)
+                     : Math.ceil((MIN * r.total - 100 * r.present) / (100 - MIN));
+  const options = subject.parts.map(([, label, u]) =>
+    (safe ? Math.floor(units / u) : Math.ceil(units / u)) + " " + label).join(" or ");
+  return (safe ? "You can miss: " : "To reach " + MIN + "%, attend: ") + options;
 }
 
-function bar(percent) {
-  const outer = make("div", "", "bar");
-  const inner = make("div");
-  inner.style.width = percent + "%";
-  inner.style.background = percent >= MIN ? "var(--green)" : "var(--red)";
-  outer.append(inner);
-  return outer;
+const colour = percent => percent >= MIN ? "var(--green)" : "var(--red)";
+
+// Chuni hui date ki classes (section aur group ke hisaab se)
+function todaySlots(date) {
+  const key = profile.course === "BTECH" ? profile.branch : profile.course;
+  if (String(profile.semester) !== "2") return null;
+  const weekday = new Date(date + "T00:00:00").getDay();
+  const list = ((TIMETABLE[key] || {})[profile.section] || {})[weekday] || [];
+  const subjects = mySubjects(), used = {};
+  const marked = marks.filter(m => m.day === date);
+  return list.filter(slot => !slot[3] || slot[3] === Number(profile.group)).flatMap(([period, code, kind]) => {
+    const subject = subjects.find(x => x.code === code);
+    const part = subject && subject.parts.find(p => p[0] === kind);
+    if (!part) return [];
+    // Ek hi din me do class ho to pehli mark pehli class ki
+    const id = code + kind;
+    used[id] = (used[id] || 0) + 1;
+    const mark = marked.filter(m => m.code === code && m.kind === kind)[used[id] - 1];
+    return [{ period, subject, code, kind, units: part[2], mark }];
+  });
 }
 
-function heading(title, result) {
-  const top = make("div", "", "top");
-  const value = make("span", result.total ? result.percent.toFixed(1) + "%" : "--");
-  if (result.total) value.style.color = result.percent >= MIN ? "var(--green)" : "var(--red)";
-  top.append(make("span", title), value);
-  return top;
+function renderToday() {
+  const box = $("today");
+  const date = $("day").value || today();
+  const slots = todaySlots(date);
+  box.replaceChildren();
+  const note = text => box.append(make("div", text, "card slot"));
+  if (!slots) return note("Timetable is available only for Semester 2.");
+  if (!slots.length) return note("No classes on this day. Enjoy! 🎉");
+
+  const pending = slots.filter(x => !x.mark);
+  if (pending.length) {
+    const all = make("button", "✅ All Present (" + pending.length + ")", "primary");
+    all.id = "all-present";
+    all.disabled = busy;
+    all.onclick = () => change(() => db.from("attendance").insert(
+      pending.map(x => ({ code: x.code, kind: x.kind, units: x.units, present: true, day: date }))));
+    box.append(all);
+  }
+
+  slots.forEach(x => {
+    const card = make("div", "", "card slot");
+    card.append(make("b", x.subject.name),
+      make("p", PERIODS[x.period] + " · " + TYPE[x.kind] + (x.units > 1 ? " (" + x.units + " classes)" : ""), "muted"));
+    const row = make("div", "", "part");
+    if (x.mark) {
+      const state = make("span", x.mark.present ? "✓ Present" : "✗ Absent");
+      state.style.color = x.mark.present ? "var(--green)" : "var(--red)";
+      const undo = make("button", "Change");
+      undo.disabled = busy;
+      undo.onclick = () => change(() => db.from("attendance").delete().eq("id", x.mark.id));
+      row.append(state, undo);
+    } else {
+      row.append(make("span", "Not marked"));
+      [["Present", true, "present"], ["Absent", false, "absent"]].forEach(([word, present, className]) => {
+        const b = make("button", word, className);
+        b.disabled = busy;
+        b.onclick = () => change(() => db.from("attendance").insert(
+          { code: x.code, kind: x.kind, units: x.units, present, day: date }));
+        row.append(b);
+      });
+    }
+    card.append(row);
+    box.append(card);
+  });
 }
 
 function render() {
+  renderToday();
+  const subjects = mySubjects();
   $("list").replaceChildren();
-  let allPresent = 0, allTotal = 0;
+  $("stats").hidden = $("overall").hidden = !subjects.length;
+  $("history").replaceChildren(make("p", "Nothing marked yet", "muted"));
+  if (!subjects.length) {
+    $("list").append(make("div", "Subjects for this semester are not added yet. Only Semester 2 is available right now.", "card"));
+    return;
+  }
+  const mine = [];
+  let low = 0;
 
-  SUBJECTS.forEach((subject, i) => {
-    const history = marks.filter(m => m.subject === i);
-    const result = count(subject, history);
-    allPresent += result.present;
-    allTotal += result.total;
+  subjects.forEach(subject => {
+    const history = marks.filter(m => m.code === subject.code);
+    const r = count(history);
+    mine.push(...history);
+    if (r.total && r.percent < MIN) low++;
 
     const card = make("div", "", "card");
-    card.append(
-      heading(subject.name, result),
-      bar(result.percent),
-      make("p", result.present + "/" + result.total + " · " + message(subject, result.present, result.total), "info")
-    );
+    const top = make("div", "", "top");
+    const value = make("span", r.total ? r.percent.toFixed(1) + "%" : "--");
+    if (r.total) value.style.color = colour(r.percent);
+    top.append(make("span", subject.name), value);
+    const bar = make("div", "", "bar"), inside = make("div");
+    inside.style.width = r.percent + "%";
+    inside.style.background = colour(r.percent);
+    bar.append(inside);
+    card.append(top, make("p", subject.code + (ZERO_CREDIT.includes(subject.code) ? " · 0 credit" : ""), "muted"), bar,
+      make("p", r.present + "/" + r.total + " · " + message(subject, r), "muted"));
+    if (r.total) {
+      const u = subject.parts[0][2];
+      card.append(make("p", "Miss next " + subject.parts[0][1].toLowerCase() + " → " + (r.present * 100 / (r.total + u)).toFixed(1) +
+        "% · Attend → " + ((r.present + u) * 100 / (r.total + u)).toFixed(1) + "%", "muted"));
+    }
 
-    subject.parts.forEach((part, partIndex) => {
-      const mine = history.filter(h => h.part === partIndex);
-      const attended = mine.filter(h => h.present).length;
-
+    subject.parts.forEach(([kind, label, units]) => {
+      const list = history.filter(m => m.kind === kind);
       const row = make("div", "", "part");
-      const label = make("span", part.name + (part.units > 1 ? " (" + part.units + " classes)" : ""));
-      label.append(make("small", "Attended " + attended + "/" + mine.length));
-      row.append(label);
-
-      [["Present", true, "present"], ["Absent", false, "absent"]].forEach(([text, present, className]) => {
-        const b = make("button", text, className);
+      const text = make("span", label + (units > 1 ? " (" + units + " classes)" : ""));
+      text.append(make("small", "Attended " + list.filter(m => m.present).length + "/" + list.length));
+      row.append(text);
+      [["Present", true, "present"], ["Absent", false, "absent"]].forEach(([word, present, className]) => {
+        const b = make("button", word, className);
         b.disabled = busy;
-        b.onclick = () => change(() =>
-          db.from("marks").insert({ subject: i, part: partIndex, present: present }));
+        b.onclick = () => change(() => db.from("attendance").insert(
+          { code: subject.code, kind, units, present, day: $("day").value || today() }), true);
         row.append(b);
       });
       card.append(row);
     });
-
-    if (history.length) {
-      const last = history[history.length - 1];
-      const undo = make("button", "Undo: " + subject.parts[last.part].name + " " + (last.present ? "Present" : "Absent"), "undo");
-      undo.disabled = busy;
-      undo.onclick = () => change(() => db.from("marks").delete().eq("id", last.id));
-      card.append(undo);
-    }
     $("list").append(card);
   });
 
-  const total = { present: allPresent, total: allTotal, percent: allTotal ? allPresent * 100 / allTotal : 0 };
-  $("overall").replaceChildren(heading("Overall", total), bar(total.percent));
+  const total = count(mine);
+  const ring = make("div", "", "ring");
+  ring.style.background = "conic-gradient(" + colour(total.percent) + " " + total.percent + "%, var(--line) 0)";
+  ring.append(make("b", total.total ? Math.floor(total.percent) + "%" : "--"));
+  const info = make("div");
+  info.append(make("h2", "Overall attendance"),
+    make("p", total.total ? "Attended " + total.present + " of " + total.total + " classes" : "Mark your first class below", "muted"),
+    make("p", low ? "⚠️ " + low + " subject(s) below " + MIN + "%" : total.total ? "✅ All marked subjects are safe" : "", "muted"));
+  $("overall").replaceChildren(ring, info);
+  $("stats").replaceChildren(...[[subjects.length, "Subjects"], [low, "Below " + MIN + "%"],
+    [mine.filter(m => m.day === today()).length, "Marked today"]].map(([value, label]) => {
+      const box = make("div", "", "stat");
+      box.append(make("b", String(value)), make("small", label));
+      return box;
+    }));
+  renderHistory(subjects, mine);
 }
 
-// Database se is student ki entries lao
+function renderHistory(subjects, mine) {
+  const box = $("history");
+  box.replaceChildren(make("h2", "History"));
+  if (!mine.length) box.append(make("p", "Nothing marked yet", "muted"));
+  let lastDay = "";
+  [...mine].sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id).forEach(m => {
+    if (m.day !== lastDay) {
+      lastDay = m.day;
+      box.append(make("h3", new Date(m.day + "T00:00:00").toLocaleDateString("en-IN",
+        { weekday: "short", day: "numeric", month: "short", year: "numeric" })));
+    }
+    const subject = subjects.find(s => s.code === m.code);
+    const row = make("div", "", "entry");
+    const status = make("b", m.present ? "Present" : "Absent");
+    status.style.color = m.present ? "var(--green)" : "var(--red)";
+    const remove = make("button", "Remove");
+    remove.disabled = busy;
+    remove.onclick = () => {
+      if (confirm("Remove this entry?")) change(() => db.from("attendance").delete().eq("id", m.id));
+    };
+    row.append(make("span", subject.name + " · " + { L: "Class", T: "Tutorial", P: "Lab" }[m.kind]), status, remove);
+    box.append(row);
+  });
+}
+
 async function load() {
-  const { data, error } = await db.from("marks").select("*").order("id");
+  // Supabase ek baar me 1000 rows deta hai, isliye tukdon me lao
+  let data = [], error = null;
+  for (let from = 0; ; from += 1000) {
+    const page = await db.from("attendance").select("*").order("id").range(from, from + 999);
+    if (page.error) { error = page.error; break; }
+    data = data.concat(page.data);
+    if (page.data.length < 1000) break;
+  }
   if (error) { $("msg").textContent = "Could not load: " + error.message; return; }
+  $("msg").textContent = "";
   marks = data;
   render();
 }
 
-// Koi bhi badlav: save karo, phir dobara load karo
-async function change(action) {
+let toastTimer;
+function toast(visible) {
+  clearTimeout(toastTimer);
+  $("toast").hidden = !visible;
+  if (visible) toastTimer = setTimeout(() => toast(false), 5000);
+}
+
+async function change(action, canUndo) {
   if (busy) return;
   busy = true; render();
   const { error } = await action();
-  $("msg").textContent = error ? "Could not save: " + error.message : "";
-  await load();
+  if (error) $("msg").textContent = "Could not save: " + error.message;
+  else await load();
   busy = false; render();
+  toast(canUndo && !error);
 }
 
-function show(session) {
-  $("auth").hidden = !!session;
-  $("app").hidden = !session;
-  marks = [];
-  if (session) {
-    $("email-label").textContent = (session.user.user_metadata || {}).name || session.user.email;
-    render();
-    load();
-  }
-}
+/* ---------- Start ---------- */
+setupFields();
+moveFields(null);
 
-let isNew = false;   // false = Log in screen, true = Create account screen
+// Light / dark mode (is phone me yaad rahega)
+try { if (localStorage.getItem("theme") === "light") document.documentElement.classList.add("light"); } catch (e) {}
+$("theme").onclick = () => {
+  const light = document.documentElement.classList.toggle("light");
+  try { localStorage.setItem("theme", light ? "light" : "dark"); } catch (e) {}
+};
 
-function setMode(value) {
-  isNew = value;
-  $("msg").textContent = "";
-  $("name").hidden = $("name").disabled = !isNew;
-  $("title").textContent = isNew ? "Create account" : "Log in";
-  $("submit").textContent = isNew ? "Sign up" : "Log in";
-  $("signup").textContent = isNew ? "I already have an account" : "Create new account";
-}
-
-async function login() {
-  $("msg").textContent = "";
-  const details = { email: $("email").value.trim(), password: $("password").value };
-  if (isNew) details.options = { data: { name: $("name").value.trim() } };
-  const { data, error } = isNew
-    ? await db.auth.signUp(details)
-    : await db.auth.signInWithPassword(details);
-  if (error) $("msg").textContent = error.message;
-  else if (!data.session) $("msg").textContent = "Check your email to confirm your account.";
-  else { $("password").value = ""; setMode(false); }
-}
-
-if (SUPABASE_URL.startsWith("PASTE") || !window.supabase) {
-  $("msg").textContent = "Setup incomplete: database is not connected.";
-  $("auth").hidden = true;
+if (!window.supabase) {
+  $("msg").textContent = "Could not load. Check your internet or turn off ad blocker, then refresh.";
+  $("guest").hidden = true;
 } else {
   db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   let userId;
   db.auth.onAuthStateChange((event, session) => {
+    // Reset wale email link se aaye ho to naya password maango
+    if (event === "PASSWORD_RECOVERY") setTimeout(() => {
+      showView("profile-view");
+      $("password-note").textContent = "Enter a new password above.";
+    }, 100);
     const id = session ? session.user.id : null;
     if (id === userId) return;
     userId = id;
     setTimeout(() => show(session), 0);
   });
-  $("auth").onsubmit = e => { e.preventDefault(); login(); };
-  $("signup").onclick = () => setMode(!isNew);
+  $("tab-login").onclick = () => setMode(false);
+  $("tab-signup").onclick = () => setMode(true);
+  $("auth").onsubmit = e => { e.preventDefault(); submitAuth(); };
+  $("editor").onsubmit = async e => {
+    e.preventDefault();
+    const data = readFields();
+    const { error } = await db.auth.updateUser({ data });
+    if (error) { $("msg").textContent = error.message; return; }
+    profile = data;
+    openApp();
+  };
+  $("edit").onclick = openEditor;
+  $("day").onchange = render;
+  $("undo").onclick = () => {
+    const last = marks[marks.length - 1];   // marks id ke order me hain
+    toast(false);
+    if (last) change(() => db.from("attendance").delete().eq("id", last.id));
+  };
+  $("forgot").onclick = async () => {
+    if (!$("email").value || !$("email").checkValidity()) return showError("Type your email first.");
+    const { error } = await db.auth.resetPasswordForEmail($("email").value.trim(),
+      { redirectTo: location.origin + location.pathname });
+    showError(error ? "Could not send reset email: " + error.message : "If this email has an account, a reset link has been sent.");
+  };
+  $("change-password").onclick = async () => {
+    const password = $("new-password").value;
+    if (password.length < 6) { $("password-note").textContent = "Minimum 6 characters."; return; }
+    const { error } = await db.auth.updateUser({ password });
+    $("password-note").textContent = error ? error.message : "Password changed.";
+    if (!error) $("new-password").value = "";
+  };
+  $("download").onclick = download;
+  document.querySelectorAll("#views button").forEach(b => b.onclick = () => showView(b.dataset.view));
   $("logout").onclick = () => db.auth.signOut();
+  $("email").oninput = $("password").oninput = () => showError("");
+  $("eye").onclick = () => {
+    const reveal = $("password").type === "password";
+    $("password").type = reveal ? "text" : "password";
+    $("eye").textContent = reveal ? "🙈" : "👁️";
+  };
 }
 </script>
 </body>
