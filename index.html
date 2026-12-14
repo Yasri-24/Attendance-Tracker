@@ -102,6 +102,7 @@
   #history h3 { margin:18px 0 0; font-size:.88rem; color:var(--accent); }
   .entry { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:.85rem; }
   .entry span { flex:1; }
+  .tabs + .tabs { margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -123,8 +124,12 @@
         <button type="button" id="tab-login" class="on">Log In</button>
         <button type="button" id="tab-signup">New Student Sign Up</button>
       </div>
-      <div id="signup-slot"></div>
-      <label>Email <input id="email" type="email" autocomplete="email" required></label>
+      <div class="tabs" role="group" aria-label="Login method">
+        <button type="button" id="by-email" class="on">Email</button>
+        <button type="button" id="by-roll">Roll number</button>
+      </div>
+      <label><span id="email-label">Email</span> <input id="email" type="email" autocomplete="email" required></label>
+      <p class="muted" id="signup-hint" hidden></p>
       <label>Password
         <div class="pass">
           <input id="password" type="password" minlength="6" placeholder="Minimum 6 characters" required>
@@ -197,13 +202,16 @@
 <!-- Signup aur Edit dono me yahi fields use hote hain -->
 <div id="fields" hidden>
   <label>Full name <input id="name" autocomplete="name" required></label>
-  <label>Roll number (optional) <input id="roll"></label>
+  <label>Roll number (optional) <input id="roll" inputmode="numeric" maxlength="10" placeholder="Fills the details below automatically"></label>
+  <p class="muted" id="detected" role="status" hidden></p>
+  <div id="academic">
   <label>Course <select id="course" required></select></label>
   <label id="branch-label">Branch <select id="branch" required></select></label>
   <label>Year <select id="batch" required></select></label>
   <label>Semester <select id="semester" required></select></label>
   <label>Section <select id="section" required></select></label>
   <label>Lab / Tutorial group <select id="group" required></select></label>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -373,6 +381,37 @@ function moveFields(slot) {
   if (slot) branchVisibility();
 }
 
+/* ---------- Roll number se details ---------- */
+// Roll: 2026 + branch(2) + "section digit" wale 4 ank, jaise 2026 04 1 0 01
+const CURRENT_SEM = "2";   // naya semester aaye to badlo
+const ROLL_BRANCH = { "01": "CE", "02": "CSE", "03": "EE", "04": "ECE", "05": "ME", "06": "CHE", "07": "IT" };
+const SECTIONS = { CE: "AB", CSE: "ABCD", EE: "AB", ECE: "ABC", IOT: "A", ME: "AB", CHE: "A", IT: "AB" };
+
+function fromRoll(roll) {
+  const m = /^2026(0[1-7])1(\d)(\d\d)$/.exec(roll);
+  if (!m) return null;
+  let branch = ROLL_BRANCH[m[1]], section = Number(m[2]);
+  if (branch === "ECE" && section === 3) { branch = "IOT"; section = 0; }
+  const letter = SECTIONS[branch][section], serial = Number(m[3]);
+  const size = branch === "CSE" ? 73 : 69;
+  if (!letter || serial < 1 || serial > size) return null;
+  return { course: "BTECH", branch, batch: "2026-2030", semester: CURRENT_SEM, section: letter,
+    group: serial <= (branch === "CSE" ? 37 : 35) ? "1" : "2" };
+}
+
+// Edit form me roll badlo to baaki details bhar do
+function autoFill() {
+  const found = fromRoll($("roll").value.trim());
+  $("detected").hidden = !found;
+  if (!found) return;
+  $("course").value = found.course;
+  $("branch").value = found.branch;
+  branchVisibility();
+  ["batch", "semester", "section", "group"].forEach(id => { $(id).value = found[id]; });
+  $("detected").textContent = "Detected: B.Tech " + (found.branch === "IOT" ? "ECE-IOT" : found.branch) +
+    ", Section " + found.section + ", Group " + found.group + ", Semester " + found.semester + " (" + found.batch + "). ";
+}
+
 /* ---------- Login ---------- */
 function showError(text) {
   $("go-signup").hidden = true;
@@ -382,16 +421,38 @@ function showError(text) {
 }
 
 function friendly(message) {
-  if (message.includes("Invalid login credentials")) return "Wrong email or password.";
+  if (message.includes("Invalid login credentials")) return byRoll ? "Wrong roll number or password." : "Wrong email or password.";
   if (message.includes("Email not confirmed")) return "Please confirm your email first. Check your inbox.";
   if (message.includes("already registered")) return "This email already has an account. Please log in.";
   return message;
 }
 
+let byRoll = false;
+// Roll number wale tarike me college email khud ban jata hai
+const loginEmail = () => byRoll ? $("email").value.trim() + "@mmmut.ac.in" : $("email").value.trim();
+const rollOk = () => !byRoll || /^\d{6,14}$/.test($("email").value.trim());
+
+function setMethod(value) {
+  byRoll = value;
+  $("email").value = "";
+  $("email").type = byRoll ? "text" : "email";
+  $("email").inputMode = byRoll ? "numeric" : "email";
+  $("email").autocomplete = byRoll ? "username" : "email";
+  setMode(isNew);
+}
+
 function setMode(value) {
   isNew = value;
   showError("");
-  moveFields(isNew ? "signup-slot" : null);
+  moveFields(null);
+  $("email-label").textContent = byRoll ? "Roll number" : "Email";
+  $("email").placeholder = byRoll ? "10-digit roll number" : "";
+  $("by-email").classList.toggle("on", !byRoll);
+  $("by-roll").classList.toggle("on", byRoll);
+  $("signup-hint").hidden = !isNew && !byRoll;
+  $("signup-hint").textContent = !byRoll ? "After confirming your email, you will be asked for your details."
+    : isNew ? "A confirmation link will be sent to rollnumber@mmmut.ac.in. Your details are filled in automatically."
+    : "Use the account you created with your roll number.";
   $("tab-login").classList.toggle("on", !isNew);
   $("tab-signup").classList.toggle("on", isNew);
   $("submit").textContent = isNew ? "Create account" : "Log In";
@@ -399,8 +460,8 @@ function setMode(value) {
 
 async function submitAuth() {
   showError("");
-  const details = { email: $("email").value.trim(), password: $("password").value };
-  if (isNew) details.options = { data: readFields() };
+  if (!rollOk()) return showError("Enter your roll number (digits only).");
+  const details = { email: loginEmail(), password: $("password").value };
   $("submit").disabled = true;
   $("submit").textContent = "Please wait...";
   try {
@@ -416,7 +477,7 @@ async function submitAuth() {
         $("go-signup").hidden = false;
       } else showError(friendly(error.message));
     } else if (error) showError(friendly(error.message));
-    else if (!data.session) showError("Check your email to confirm your account.");
+    else if (!data.session) showError(byRoll ? "Confirmation mail sent to " + details.email + ". Check Inbox and Spam." : "Check your email to confirm your account. Check Spam too.");
     else $("password").value = "";
   } catch (e) {
     showError(e.message);
@@ -433,6 +494,7 @@ function openEditor() {
   FIELDS.forEach(id => { $(id).value = profile[id] || ""; });
   branchVisibility();
   ["section", "group"].forEach(id => { $(id).value = profile[id] || ""; });
+  $("detected").hidden = true;
 }
 
 function showView(name) {
@@ -491,7 +553,29 @@ function show(session) {
   $("app").hidden = $("editor").hidden = $("avatar").hidden = true;
   if (!session) { setMode(false); return; }
   profile = session.user.user_metadata || {};
-  if (profile.course && profile.semester && profile.section && profile.group) openApp(); else openEditor();
+  if (complete()) openApp(); else autoProfile(session.user);
+}
+
+const complete = () => !!(profile.name && profile.course && profile.semester && profile.section && profile.group);
+
+// College email se roll, roll se branch/section, aur database se apna naam
+async function autoProfile(user) {
+  const [roll, domain] = (user.email || "").toLowerCase().split("@");
+  if (domain !== "mmmut.ac.in") return openEditor();
+  $("msg").textContent = "Setting up your account...";
+  let name = profile.name;
+  if (!name) {
+    try {
+      const { data } = await db.from("students").select("name").eq("roll", roll).maybeSingle();
+      name = data && data.name;
+    } catch (e) { /* naam na mile to student khud likhega */ }
+  }
+  $("msg").textContent = "";
+  const saved = Object.fromEntries(Object.entries(profile).filter(([, value]) => value));
+  profile = { ...fromRoll(roll), roll, ...saved, ...(name ? { name } : {}) };
+  if (!complete()) return openEditor();
+  openApp();
+  await db.auth.updateUser({ data: profile });
 }
 
 /* ---------- Attendance ---------- */
@@ -835,6 +919,8 @@ if (!window.supabase) {
     userId = id;
     setTimeout(() => show(session), 0);
   });
+  $("by-email").onclick = () => setMethod(false);
+  $("by-roll").onclick = () => setMethod(true);
   $("tab-login").onclick = () => setMode(false);
   $("tab-signup").onclick = $("go-signup").onclick = () => setMode(true);
   $("auth").onsubmit = e => { e.preventDefault(); submitAuth(); };
@@ -847,6 +933,7 @@ if (!window.supabase) {
     openApp();
   };
   $("edit").onclick = openEditor;
+  $("roll").oninput = autoFill;
   $("avatar").onclick = () => { if (!$("app").hidden) showView("more-view"); };
   $("day").onchange = render;
   $("undo").onclick = () => {
@@ -855,10 +942,10 @@ if (!window.supabase) {
     if (last) change(() => db.from("attendance").delete().eq("id", last.id));
   };
   $("forgot").onclick = async () => {
-    if (!$("email").value || !$("email").checkValidity()) return showError("Type your email first.");
-    const { error } = await db.auth.resetPasswordForEmail($("email").value.trim(),
+    if (!$("email").value || !rollOk() || !$("email").checkValidity()) return showError(byRoll ? "Type your roll number first." : "Type your email first.");
+    const { error } = await db.auth.resetPasswordForEmail(loginEmail(),
       { redirectTo: location.origin + location.pathname });
-    showError(error ? "Could not send reset email: " + error.message : "If this email has an account, a reset link has been sent.");
+    showError(error ? "Could not send reset email: " + error.message : byRoll ? "If this roll number has an account, a reset link has been sent to your college email." : "If this email has an account, a reset link has been sent.");
   };
   $("change-password").onclick = async () => {
     const password = $("new-password").value;
