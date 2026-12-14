@@ -4,13 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Attendance Tracker</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b0c14">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap">
 <style>
   /* ===== Colors yahan se badlo ===== */
   :root { --bg:#0b0c14; --card:#141623; --field:#1b1e2e; --line:#2a2e44; --text:#f1f2f8; --muted:#9a9fb8;
-          --main:#5b4cf0; --accent:#8b93ff; --green:#4ade80; --red:#f87171; color-scheme: dark; }
+          --main:#0d9488; --accent:#2dd4bf; --green:#4ade80; --red:#f87171; color-scheme: dark; }
   :root.light { --bg:#f4f5fb; --card:#fff; --field:#eef0f8; --line:#dfe2ef; --text:#171a2e; --muted:#5f6480;
-                --accent:#4f46e5; --green:#15803d; --red:#c02626; color-scheme: light; }
+                --accent:#0f766e; --green:#15803d; --red:#c02626; color-scheme: light; }
   :root.light body { background:var(--bg); }
   :root.light .present { background:#e3f8ea; }
   :root.light .absent { background:#fdeaea; }
@@ -25,7 +29,7 @@
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin:0; font-family:"Plus Jakarta Sans",system-ui,sans-serif; color:var(--text); min-height:100vh;
-         background: radial-gradient(900px 400px at 50% -100px, #23245a 0%, var(--bg) 70%) var(--bg) no-repeat; }
+         background: radial-gradient(900px 400px at 50% -100px, #0f3d3a 0%, var(--bg) 70%) var(--bg) no-repeat; }
   header { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line); }
   .logo { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-size:1.3rem; background:linear-gradient(135deg,var(--main),#0ea5e9); }
   header b { font-size:1.15rem; }
@@ -71,11 +75,20 @@
   .present { background:#143524; color:var(--green); }
   .absent { background:#3a1a21; color:var(--red); }
   .part.wrap { flex-wrap:wrap; }
-  .hero { text-align:center; margin-bottom:16px; }
-  .avatar { width:76px; height:76px; margin:0 auto 10px; border-radius:22px; display:grid; place-items:center; font-size:1.8rem; font-weight:800;
-            background:linear-gradient(135deg,var(--main),#0ea5e9); box-shadow:0 10px 30px rgba(91,76,240,.35); }
-  .hero h1 { margin:0; font-size:1.5rem; }
-  #views { margin-bottom:16px; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); }
+  .avatar { width:40px; height:40px; flex:none; border-radius:12px; padding:0; font-weight:800; color:#fff; background:linear-gradient(135deg,var(--main),#0ea5e9); }
+  .hero { margin-bottom:16px; }
+  .hero h1 { margin:0; font-size:1.5rem; text-align:left; }
+  main { padding-bottom:110px; }
+  #views { position:fixed; left:0; right:0; bottom:0; z-index:6; display:grid; grid-template-columns:repeat(5,1fr); gap:4px;
+           padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:var(--card); border-top:1px solid var(--line); }
+  #views button { background:none; color:var(--muted); padding:8px 0; font-size:.72rem; }
+  #views button span { display:block; font-size:1.25rem; line-height:1.4; }
+  #views button.on { background:var(--field); color:var(--accent); }
+  #toast { bottom:92px; }
+  #days { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
+  #days button { padding:10px 0; }
+  #days button.on { background:var(--main); color:#fff; }
   #stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
   .stat { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px 6px; text-align:center; }
   .stat b { display:block; font-size:1.4rem; }
@@ -96,6 +109,7 @@
   <div class="logo">🎓</div>
   <div><b>Attendance Tracker</b><small>Unofficial student tool · MMMUT Gorakhpur</small></div>
   <button type="button" id="theme" aria-label="Change theme">🌓</button>
+  <button type="button" class="avatar" id="avatar" aria-label="Open profile" hidden></button>
 </header>
 
 <main>
@@ -132,43 +146,49 @@
   </form>
 
   <section id="app" hidden>
-    <div class="hero">
-      <div class="avatar" id="avatar"></div>
-      <h1 id="who"></h1>
-      <p class="muted" id="details"></p>
-    </div>
-    <div class="tabs" id="views">
-      <button type="button" data-view="today-view" class="on">✅ Today</button>
-      <button type="button" data-view="subjects-view">📚 Subjects</button>
-      <button type="button" data-view="history-view">🗓️ History</button>
-      <button type="button" data-view="profile-view">👤 Profile</button>
-    </div>
+    <nav id="views">
+      <button type="button" data-view="home-view" class="on"><span>🏠</span>Home</button>
+      <button type="button" data-view="today-view"><span>✅</span>Mark</button>
+      <button type="button" data-view="subjects-view"><span>📚</span>Subjects</button>
+      <button type="button" data-view="schedule-view"><span>🗓️</span>Schedule</button>
+      <button type="button" data-view="more-view"><span>☰</span>More</button>
+    </nav>
 
-    <div id="today-view">
-      <div id="tools"><label class="card">Marking attendance for <input type="date" id="day"></label></div>
-      <div id="today"></div>
+    <div id="home-view">
+      <div class="hero"><h1 id="who"></h1><p class="muted" id="details"></p></div>
+      <div class="card" id="overall"></div>
+      <div id="stats"></div>
+      <div class="card" id="home-today"></div>
       <div class="card slot" id="dates"></div>
     </div>
 
+    <div id="today-view" hidden>
+      <div id="tools"><label class="card">Marking attendance for <input type="date" id="day"></label></div>
+      <div id="today"></div>
+    </div>
+
     <div id="subjects-view" hidden>
-      <div class="card" id="overall"></div>
-      <div id="stats"></div>
-      
       <div id="list"></div>
     </div>
 
-    <div id="history-view" hidden>
-      <button class="primary" id="download" type="button">⬇️ Download history (CSV)</button>
-      <div class="card" id="history"></div>
+    <div id="schedule-view" hidden>
+      <div id="days"></div>
+      <div id="week"></div>
     </div>
 
-    <div id="profile-view" class="card narrow" hidden>
+    <div id="more-view" hidden>
+    <div id="profile-view" class="card">
       <dl id="info"></dl>
       <label>New password <input id="new-password" type="password" placeholder="Minimum 6 characters"></label>
       <button id="change-password" type="button">Change password</button>
       <p class="muted" id="password-note" role="status"></p>
       <button id="edit">Edit details</button>
       <button id="logout" class="absent">Log out</button>
+    </div>
+    <div id="history-view" class="slot">
+      <button class="primary" id="download" type="button">⬇️ Download history (CSV)</button>
+      <div class="card" id="history"></div>
+    </div>
     </div>
   </section>
 </main>
@@ -250,14 +270,16 @@ const PERIODS = ["", "9:30", "10:20", "11:10", "12:00", "2:20", "3:10", "4:00"];
 const TYPE = { L: "Class", T: "Tutorial", P: "Lab" };
 
 // ===== Academic calendar: Even semester 2026-27 (naya semester aaye to yahan badlo) =====
-const SEM_START = "2026-12-14";
+const SEM_START = "2026-12-15";      // 14 Dec ko chhutti thi
 const SEM_END = "2027-04-17";          // last date of classes
-const NO_CLASS = [                     // [kab se, kab tak, kya hai]
+const NO_CLASS = [                     // [kab se, kab tak, kya hai] - nayi chhutti yahan jodo
+  ["2026-12-14", "2026-12-14", "Holiday (Guru Tegh Bahadur Balidan Diwas)"],
   ["2027-02-01", "2027-02-06", "Minor Test Examination"],
   ["2027-03-22", "2027-03-27", "Mid Semester Break"]
 ];
 const EVENTS = [
-  ["2026-12-14", "2026-12-14", "Classes begin"],
+  ["2026-12-14", "2026-12-14", "Holiday: Guru Tegh Bahadur Balidan Diwas"],
+  ["2026-12-15", "2026-12-15", "Classes begin"],
   ["2026-12-18", "2026-12-20", "CSA Activity (Tech Srijan)"],
   ["2027-01-30", "2027-01-30", "Mid semester attendance display"],
   ["2027-02-01", "2027-02-06", "Minor Test Examination"],
@@ -400,8 +422,9 @@ function openEditor() {
 }
 
 function showView(name) {
-  ["today-view", "subjects-view", "history-view", "profile-view"].forEach(id => { $(id).hidden = id !== name; });
+  ["home-view", "today-view", "subjects-view", "schedule-view", "more-view"].forEach(id => { $(id).hidden = id !== name; });
   document.querySelectorAll("#views button").forEach(b => b.classList.toggle("on", b.dataset.view === name));
+  window.scrollTo(0, 0);
 }
 
 function renderProfile() {
@@ -429,11 +452,13 @@ function download() {
 
 function openApp() {
   renderProfile();
-  showView("today-view");
+  showView("home-view");
+  $("avatar").hidden = false;
+  scheduleDay = new Date().getDay() || 1;   // Sunday ko Monday dikhao
   moveFields(null);
   $("editor").hidden = true;
   $("app").hidden = false;
-  $("who").textContent = profile.name;
+  $("who").textContent = "Hi, " + profile.name.split(" ")[0] + " 👋";
   $("details").textContent = [profile.course === "BTECH" ? "B.Tech " + profile.branch : profile.course === "BPHARM" ? "B.Pharm" : "BBA",
     profile.batch, "Semester " + profile.semester,
     "Sec " + profile.section, "Group " + profile.group, profile.roll].filter(Boolean).join(" · ");
@@ -449,7 +474,7 @@ function show(session) {
   toast(false);
   $("new-password").value = $("password-note").textContent = "";
   $("guest").hidden = !!session;
-  $("app").hidden = $("editor").hidden = true;
+  $("app").hidden = $("editor").hidden = $("avatar").hidden = true;
   if (!session) { setMode(false); return; }
   profile = session.user.user_metadata || {};
   if (profile.course && profile.semester && profile.section && profile.group) openApp(); else openEditor();
@@ -574,6 +599,53 @@ function renderToday() {
 const statusText = m => !m.units ? "🚫 No class" : m.present ? "✓ Present" : "✗ Absent";
 const statusColour = m => !m.units ? "var(--muted)" : m.present ? "var(--green)" : "var(--red)";
 
+let scheduleDay = 1;
+
+// Home par aaj ka short summary
+function renderHome() {
+  const box = $("home-today");
+  const now = today();
+  const off = NO_CLASS.find(([from, to]) => now >= from && now <= to);
+  const open = now >= SEM_START && now <= SEM_END && !off;
+  const slots = open ? todaySlots(now) || [] : [];
+  box.replaceChildren(make("h2", "Today's classes"));
+  if (!slots.length) box.append(make("p", off ? off[2] : "No classes to mark today.", "muted"));
+  else box.append(make("p", slots.filter(x => x.mark).length + " of " + slots.length + " marked", "muted"));
+  slots.forEach(x => {
+    const row = make("div", "", "entry");
+    const state = make("b", x.mark ? statusText(x.mark) : "Pending");
+    state.style.color = x.mark ? statusColour(x.mark) : "var(--muted)";
+    row.append(make("span", PERIODS[x.period] + " · " + x.subject.name + " (" + TYPE[x.kind] + ")"), state);
+    box.append(row);
+  });
+  if (slots.some(x => !x.mark)) {
+    const go = make("button", "Mark attendance →", "primary");
+    go.onclick = () => { $("day").value = now; render(); showView("today-view"); };
+    box.append(go);
+  }
+}
+
+// Poore hafte ka timetable (apne section aur group ka)
+function renderSchedule() {
+  $("days").replaceChildren(...["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((name, i) => {
+    const b = make("button", name, scheduleDay === i + 1 ? "on" : "");
+    b.type = "button";
+    b.onclick = () => { scheduleDay = i + 1; renderSchedule(); };
+    return b;
+  }));
+  const key = profile.course === "BTECH" ? profile.branch : profile.course;
+  const list = String(profile.semester) === "2" ? ((TIMETABLE[key] || {})[profile.section] || {})[scheduleDay] || [] : [];
+  const subjects = mySubjects();
+  const cards = list.filter(slot => !slot[3] || slot[3] === Number(profile.group)).flatMap(([period, code, kind]) => {
+    const subject = subjects.find(x => x.code === code);
+    if (!subject) return [];
+    const card = make("div", "", "card slot");
+    card.append(make("b", subject.name), make("p", PERIODS[period] + " · " + TYPE[kind] + " · " + code, "muted"));
+    return [card];
+  });
+  $("week").replaceChildren(...(cards.length ? cards : [make("div", "No classes on this day.", "card slot")]));
+}
+
 function renderDates() {
   const box = $("dates"), now = today();
   box.hidden = String(profile.semester) !== "2";
@@ -589,6 +661,8 @@ function renderDates() {
 
 function render() {
   renderToday();
+  renderHome();
+  renderSchedule();
   const subjects = mySubjects();
   $("list").replaceChildren();
   $("stats").hidden = $("overall").hidden = !subjects.length;
@@ -738,7 +812,7 @@ if (!window.supabase) {
   db.auth.onAuthStateChange((event, session) => {
     // Reset wale email link se aaye ho to naya password maango
     if (event === "PASSWORD_RECOVERY") setTimeout(() => {
-      showView("profile-view");
+      showView("more-view");
       $("password-note").textContent = "Enter a new password above.";
     }, 100);
     const id = session ? session.user.id : null;
@@ -758,6 +832,7 @@ if (!window.supabase) {
     openApp();
   };
   $("edit").onclick = openEditor;
+  $("avatar").onclick = () => { if (!$("app").hidden) showView("more-view"); };
   $("day").onchange = render;
   $("undo").onclick = () => {
     const last = marks[marks.length - 1];   // marks id ke order me hain
