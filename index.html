@@ -105,10 +105,10 @@
   .tabs + .tabs { margin-top: 12px; }
 
   /* ===== UI upgrade ===== */
-  #overall { gap:20px; padding:22px; background:linear-gradient(135deg,color-mix(in srgb,var(--main) 24%,var(--card)),var(--card) 70%); }
-  .ring { width:124px; height:124px; }
-  .ring b { width:96px; height:96px; font-size:1.7rem; font-weight:800; }
-  .pill { display:inline-block; margin-top:10px; padding:7px 13px; border-radius:999px; font-size:.8rem; font-weight:700;
+  #overall { gap:16px; padding:18px; background:linear-gradient(135deg,color-mix(in srgb,var(--main) 24%,var(--card)),var(--card) 70%); }
+  .ring { width:100px; height:100px; }
+  .ring b { width:78px; height:78px; font-size:1.45rem; font-weight:800; }
+  .pill { display:inline-block; margin-top:10px; padding:6px 12px; border-radius:999px; font-size:.76rem; font-weight:700;
           background:color-mix(in srgb,var(--green) 16%,transparent); color:var(--green); }
   .pill.warn { background:color-mix(in srgb,var(--red) 16%,transparent); color:var(--red); }
   #list .card { border-left:5px solid var(--line); padding:18px; }
@@ -118,11 +118,19 @@
   .top span:last-child { font-size:1.25rem; }
   .bar { height:10px; }
   .part button { min-width:86px; padding:11px 14px; border-radius:14px; }
+  #overall > div:last-child { min-width:0; }
   #stats .stat { padding:16px 6px; }
   #stats .stat b { font-size:1.6rem; color:var(--accent); }
   #views { backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); background:color-mix(in srgb,var(--card) 90%,transparent); }
   #views button { border-radius:14px; }
   #views button.on { background:color-mix(in srgb,var(--accent) 16%,transparent); font-weight:800; }
+  textarea { width:100%; min-height:90px; padding:13px; margin-top:6px; font:inherit; border-radius:12px; background:var(--field); color:var(--text); border:1px solid var(--line); resize:vertical; }
+  .notice { border-left:5px solid var(--accent); margin-bottom:12px; }
+  .notice b { display:block; margin-bottom:4px; }
+  #admin-open { background:color-mix(in srgb,var(--accent) 16%,transparent); color:var(--accent); }
+  #admin-stats { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:12px 0; }
+  .item { display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .item span { flex:1; font-size:.9rem; }
 </style>
 </head>
 <body>
@@ -181,6 +189,7 @@
 
     <div id="home-view">
       <div class="hero"><h1 id="who"></h1><p class="muted" id="details"></p></div>
+      <div id="notices"></div>
       <div class="card" id="overall"></div>
       <div id="stats"></div>
       <div class="card" id="home-today"></div>
@@ -201,6 +210,27 @@
       <div id="week"></div>
     </div>
 
+    <div id="admin-view" hidden>
+      <button type="button" id="admin-back">← Back</button>
+      <div id="admin-stats"></div>
+      <form class="card" id="off-form">
+        <h2>No class for everyone</h2>
+        <label>From <input type="date" id="off-from" required></label>
+        <label>To (leave empty for one day) <input type="date" id="off-to"></label>
+        <label>Reason <input id="off-note" maxlength="80" placeholder="e.g. Diwali holiday"></label>
+        <button class="primary" type="submit">Declare no class</button>
+        <p class="muted" id="off-msg" role="status"></p>
+      </form>
+      <div class="card slot" id="off-list"></div>
+      <form class="card slot" id="notice-form">
+        <h2>New announcement</h2>
+        <label>Title <input id="n-title" maxlength="80" required></label>
+        <label>Message <textarea id="n-body" maxlength="500" required></textarea></label>
+        <button class="primary" type="submit">Post announcement</button>
+        <p class="muted" id="n-note" role="status"></p>
+      </form>
+      <div class="card slot" id="notice-list"></div>
+    </div>
     <div id="more-view" hidden>
     <div id="profile-view" class="card">
       <dl id="info"></dl>
@@ -208,6 +238,7 @@
       <button id="change-password" type="button">Change password</button>
       <p class="muted" id="password-note" role="status"></p>
       <button id="edit">Edit details</button>
+      <button id="admin-open" type="button" hidden>🛡️ Admin panel</button>
       <button id="logout" class="absent">Log out</button>
     </div>
     <div id="history-view" class="slot">
@@ -518,8 +549,8 @@ function openEditor() {
 }
 
 function showView(name) {
-  ["home-view", "today-view", "subjects-view", "schedule-view", "more-view"].forEach(id => { $(id).hidden = id !== name; });
-  document.querySelectorAll("#views button").forEach(b => b.classList.toggle("on", b.dataset.view === name));
+  ["home-view", "today-view", "subjects-view", "schedule-view", "more-view", "admin-view"].forEach(id => { $(id).hidden = id !== name; });
+  document.querySelectorAll("#views button").forEach(b => b.classList.toggle("on", b.dataset.view === name || (name === "admin-view" && b.dataset.view === "more-view")));
   window.scrollTo(0, 0);
 }
 
@@ -546,6 +577,92 @@ function download() {
   link.click();
 }
 
+/* ---------- Announcements and admin ---------- */
+let isAdmin = false, ADMIN_OFF = [], OFF_ROWS = [];
+const offDay = d => NO_CLASS.find(([from, to]) => d >= from && d <= to) || ADMIN_OFF.find(([from, to]) => d >= from && d <= to);
+
+async function loadHolidays() {
+  const { data } = await db.from("holidays").select("id,from_day,to_day,note").order("from_day");
+  OFF_ROWS = data || [];
+  ADMIN_OFF = OFF_ROWS.map(h => [h.from_day, h.to_day, h.note]);
+  render();
+  renderOffList();
+}
+
+function renderOffList() {
+  if (!isAdmin) return;
+  $("off-list").replaceChildren(make("h2", "Declared no-class days"), ...(OFF_ROWS.length ? OFF_ROWS : [null]).map(h => {
+    if (!h) return make("p", "None declared", "muted");
+    const row = make("div", "", "item"), del = make("button", "Remove", "absent");
+    del.onclick = async () => { await db.from("holidays").delete().eq("id", h.id); loadHolidays(); };
+    row.append(make("span", niceDate(h.from_day) + (h.to_day !== h.from_day ? " to " + niceDate(h.to_day) : "") + " · " + h.note), del);
+    return row;
+  }));
+}
+
+async function loadNotices() {
+  const { data } = await db.from("announcements").select("id,title,body,created_at").order("created_at", { ascending: false }).limit(20);
+  const day = new Date().getTime() - 14 * 86400000;
+  $("notices").replaceChildren(...(data || []).filter(n => new Date(n.created_at).getTime() > day).slice(0, 3).map(n => {
+    const card = make("div", "", "card notice");
+    card.append(make("b", n.title), make("p", n.body, "muted"), make("small", new Date(n.created_at).toLocaleDateString("en-IN"), "muted"));
+    return card;
+  }));
+  if (isAdmin) renderNoticeList(data || []);
+}
+
+async function checkAdmin() {
+  const { data: { user } } = await db.auth.getUser();
+  const { data } = user ? await db.from("admins").select("user_id").eq("user_id", user.id).maybeSingle() : { data: null };
+  isAdmin = !!data;
+  $("admin-open").hidden = !isAdmin;
+}
+
+function renderNoticeList(list) {
+  $("notice-list").replaceChildren(make("h2", "Posted announcements"), ...(list.length ? list : [null]).map(n => {
+    if (!n) return make("p", "Nothing posted yet", "muted");
+    const row = make("div", "", "item"), del = make("button", "Delete", "absent");
+    del.onclick = async () => { await db.from("announcements").delete().eq("id", n.id); loadNotices(); };
+    row.append(make("span", n.title), del);
+    return row;
+  }));
+}
+
+async function openAdmin() {
+  showView("admin-view");
+  $("off-from").value = today();
+  renderOffList();
+  $("admin-stats").replaceChildren(make("p", "Loading...", "muted"));
+  const { data, error } = await db.rpc("admin_stats");
+  if (error) { $("admin-stats").replaceChildren(make("p", "Could not load: " + error.message, "muted")); return; }
+  const names = { "01": "CE", "02": "CSE", "03": "EE", "04": "ECE", "05": "ME", "06": "CHE", "07": "IT" };
+  const branch = Object.entries(data.by_branch || {}).map(([k, v]) => (names[k] || k) + " " + v).join(" · ") || "No college signups yet";
+  const boxes = [[data.total_users, "Total signups"], [data.new_today, "New today"], [data.active_today, "Marked today"], [data.total_marks, "Total marks"]];
+  $("admin-stats").replaceChildren(...boxes.map(([v, l]) => { const b = make("div", "", "stat"); b.append(make("b", String(v)), make("small", l)); return b; }),
+    Object.assign(make("div", "By branch: " + branch, "card muted"), { style: "grid-column:1/-1" }));
+  loadNotices();
+}
+
+function wireAdmin() {
+  $("admin-open").onclick = openAdmin;
+  $("admin-back").onclick = () => showView("more-view");
+  $("off-form").onsubmit = async e => {
+    e.preventDefault();
+    const from = $("off-from").value, to = $("off-to").value || from;
+    if (to < from) { $("off-msg").textContent = "The end date is before the start date."; return; }
+    if (!confirm("Declare no class for ALL students from " + niceDate(from) + " to " + niceDate(to) + "?")) return;
+    const { error } = await db.from("holidays").insert({ from_day: from, to_day: to, note: $("off-note").value.trim() || "College holiday" });
+    $("off-msg").textContent = error ? "Could not save: " + error.message : "Done. Everyone now sees no class on these days.";
+    if (!error) { $("off-note").value = ""; loadHolidays(); }
+  };
+  $("notice-form").onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await db.from("announcements").insert({ title: $("n-title").value.trim(), body: $("n-body").value.trim() });
+    $("n-note").textContent = error ? "Could not post: " + error.message : "Posted.";
+    if (!error) { $("n-title").value = $("n-body").value = ""; loadNotices(); }
+  };
+}
+
 function openApp() {
   renderProfile();
   showView("home-view");
@@ -563,6 +680,9 @@ function openApp() {
   renderDates();
   render();
   load();
+  loadNotices();
+  loadHolidays();
+  checkAdmin().then(() => { loadNotices(); renderOffList(); });
 }
 
 function show(session) {
@@ -655,7 +775,7 @@ function renderToday() {
     if (date < SEM_START) return note("Semester classes start on " + niceDate(SEM_START) + ".");
     if (date > SEM_END) return note("Classes ended on " + niceDate(SEM_END) + ".");
     if (date > today()) return note("You cannot mark a future date.");
-    const off = NO_CLASS.find(([from, to]) => date >= from && date <= to);
+    const off = offDay(date);
     if (off) return note("No regular classes: " + off[2] + ".");
     EVENTS.filter(([from, to]) => date >= from && date <= to && date !== SEM_START)
       .forEach(e => note("📌 " + e[2] + ". Mark only the classes that were actually held."));
@@ -723,7 +843,7 @@ let scheduleDay = 1;
 function renderHome() {
   const box = $("home-today");
   const now = today();
-  const off = NO_CLASS.find(([from, to]) => now >= from && now <= to);
+  const off = offDay(now);
   const open = now >= SEM_START && now <= SEM_END && !off;
   const slots = open ? todaySlots(now) || [] : [];
   box.replaceChildren(make("h2", "Today's classes"));
@@ -837,7 +957,7 @@ function render() {
       [["Present", true, "present"], ["Absent", false, "absent"]].forEach(([word, present, className]) => {
         const b = make("button", word, className);
         const date = $("day").value || today();
-        b.disabled = busy || date < SEM_START || date > SEM_END || date > today();
+        b.disabled = busy || date < SEM_START || date > SEM_END || date > today() || !!offDay(date);
         b.onclick = () => change(() => db.from("attendance").insert(
           { code: subject.code, kind, units, present, day: $("day").value || today() }), true);
         row.append(b);
@@ -952,6 +1072,7 @@ if (!window.supabase) {
     userId = id;
     setTimeout(() => show(session), 0);
   });
+  wireAdmin();
   $("by-email").onclick = () => setMethod(false);
   $("by-roll").onclick = () => setMethod(true);
   $("tab-login").onclick = () => setMode(false);
