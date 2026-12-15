@@ -103,6 +103,26 @@
   .entry { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:.85rem; }
   .entry span { flex:1; }
   .tabs + .tabs { margin-top: 12px; }
+
+  /* ===== UI upgrade ===== */
+  #overall { gap:20px; padding:22px; background:linear-gradient(135deg,color-mix(in srgb,var(--main) 24%,var(--card)),var(--card) 70%); }
+  .ring { width:124px; height:124px; }
+  .ring b { width:96px; height:96px; font-size:1.7rem; font-weight:800; }
+  .pill { display:inline-block; margin-top:10px; padding:7px 13px; border-radius:999px; font-size:.8rem; font-weight:700;
+          background:color-mix(in srgb,var(--green) 16%,transparent); color:var(--green); }
+  .pill.warn { background:color-mix(in srgb,var(--red) 16%,transparent); color:var(--red); }
+  #list .card { border-left:5px solid var(--line); padding:18px; }
+  #list .card.ok { border-left-color:var(--green); }
+  #list .card.low { border-left-color:var(--red); }
+  .top span:first-child { font-size:1.02rem; }
+  .top span:last-child { font-size:1.25rem; }
+  .bar { height:10px; }
+  .part button { min-width:86px; padding:11px 14px; border-radius:14px; }
+  #stats .stat { padding:16px 6px; }
+  #stats .stat b { font-size:1.6rem; color:var(--accent); }
+  #views { backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); background:color-mix(in srgb,var(--card) 90%,transparent); }
+  #views button { border-radius:14px; }
+  #views button.on { background:color-mix(in srgb,var(--accent) 16%,transparent); font-weight:800; }
 </style>
 </head>
 <body>
@@ -758,6 +778,17 @@ function renderDates() {
   });
 }
 
+function bufferText(r) {
+  if (!r.total) return "";
+  const m = MIN / 100;
+  if (r.percent >= MIN) {
+    const x = Math.floor(r.present / m - r.total + 1e-9);
+    return x > 0 ? "You can miss " + x + " more class" + (x > 1 ? "es" : "") : "No safe misses left. Attend the next class";
+  }
+  const y = Math.ceil((m * r.total - r.present) / (1 - m) - 1e-9);
+  return "Attend the next " + y + " class" + (y > 1 ? "es" : "") + " in a row to reach " + MIN + "%";
+}
+
 function render() {
   renderToday();
   renderHome();
@@ -779,7 +810,7 @@ function render() {
     mine.push(...history);
     if (r.total && r.percent < MIN) low++;
 
-    const card = make("div", "", "card");
+    const card = make("div", "", "card" + (r.total ? (r.percent >= MIN ? " ok" : " low") : ""));
     const top = make("div", "", "top");
     const value = make("span", r.total ? r.percent.toFixed(1) + "%" : "--");
     if (r.total) value.style.color = colour(r.percent);
@@ -791,6 +822,7 @@ function render() {
     card.append(top, make("p", subject.code + (ZERO_CREDIT.includes(subject.code) ? " · 0 credit" : ""), "muted"), bar,
       make("p", r.present + "/" + r.total + " · " + message(subject, r), "muted"));
     if (r.total) {
+      card.append(make("span", bufferText(r), "pill" + (r.percent >= MIN ? "" : " warn")));
       const u = subject.parts[0][2];
       card.append(make("p", "Miss next " + subject.parts[0][1].toLowerCase() + " → " + (r.present * 100 / (r.total + u)).toFixed(1) +
         "% · Attend → " + ((r.present + u) * 100 / (r.total + u)).toFixed(1) + "%", "muted"));
@@ -823,6 +855,7 @@ function render() {
   info.append(make("h2", "Overall attendance"),
     make("p", total.total ? "Attended " + total.present + " of " + total.total + " classes" : "Mark your first class below", "muted"),
     make("p", low ? "⚠️ " + low + " subject(s) below " + MIN + "%" : total.total ? "✅ All marked subjects are safe" : "", "muted"));
+  if (total.total) info.append(make("span", bufferText(total), "pill" + (total.percent >= MIN ? "" : " warn")));
   $("overall").replaceChildren(ring, info);
   $("stats").replaceChildren(...[[subjects.length, "Subjects"], [low, "Below " + MIN + "%"],
     [mine.filter(m => m.day === today()).length, "Marked today"]].map(([value, label]) => {
