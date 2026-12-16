@@ -148,6 +148,7 @@
     <h1>Track your attendance</h1>
     <p class="sub">Know your percentage before it becomes a problem</p>
     <form class="card narrow" id="auth">
+      <h2 id="admin-title" hidden>🛡️ Admin login</h2>
       <div class="tabs">
         <button type="button" id="tab-login" class="on">Log In</button>
         <button type="button" id="tab-signup">New Student Sign Up</button>
@@ -169,6 +170,8 @@
       <button class="primary" id="submit" type="submit">Log In</button>
       <button type="button" class="link" id="forgot">Forgot password?</button>
       <p class="muted" style="text-align:center">Your details are stored only to save your attendance.</p>
+      <button type="button" class="link" id="admin-portal">🛡️ Admin portal</button>
+      <button type="button" class="link" id="admin-exit" hidden>← Back to student login</button>
     </form>
   </section>
 
@@ -506,11 +509,12 @@ function setMode(value) {
     : "Use the account you created with your roll number.";
   $("tab-login").classList.toggle("on", !isNew);
   $("tab-signup").classList.toggle("on", isNew);
-  $("submit").textContent = isNew ? "Create account" : "Log In";
+  $("submit").textContent = isNew ? "Create account" : loginLabel();
 }
 
 async function submitAuth() {
   showError("");
+  adminPending = adminMode;
   if (!rollOk()) return showError("Enter your roll number (digits only).");
   const details = { email: loginEmail(), password: $("password").value };
   $("submit").disabled = true;
@@ -525,7 +529,7 @@ async function submitAuth() {
       const check = await db.rpc("email_exists", { check_email: details.email });
       if (check.data === false) {
         showError("Account doesn't exist.");
-        $("go-signup").hidden = false;
+        $("go-signup").hidden = adminMode;
       } else showError(friendly(error.message));
     } else if (error) showError(friendly(error.message));
     else if (!data.session) showError(byRoll ? "Confirmation mail sent to " + details.email + ". Check Inbox and Spam." : "Check your email to confirm your account. Check Spam too.");
@@ -534,7 +538,7 @@ async function submitAuth() {
     showError(e.message);
   }
   $("submit").disabled = false;
-  $("submit").textContent = isNew ? "Create account" : "Log In";
+  $("submit").textContent = isNew ? "Create account" : loginLabel();
 }
 
 /* ---------- Screens ---------- */
@@ -579,6 +583,27 @@ function download() {
 
 /* ---------- Announcements and admin ---------- */
 let isAdmin = false, ADMIN_OFF = [], OFF_ROWS = [];
+let adminMode = false, adminPending = false;
+const loginLabel = () => adminMode ? "Admin Log In" : "Log In";
+
+function setAdminMode(on) {
+  adminMode = on;
+  document.querySelectorAll("#auth .tabs").forEach(t => { t.style.display = on ? "none" : ""; });
+  $("admin-title").hidden = !on;
+  $("admin-portal").hidden = on;
+  $("admin-exit").hidden = !on;
+  $("forgot").hidden = on;
+  $("go-signup").hidden = true;
+  if (on) setMethod(false);
+  setMode(false);
+}
+
+async function adminGate() {
+  adminPending = false;
+  if (isAdmin) { setAdminMode(false); openAdmin(); return; }
+  await db.auth.signOut();
+  setTimeout(() => showError("This account is not an admin."), 300);
+}
 const offDay = d => NO_CLASS.find(([from, to]) => d >= from && d <= to) || ADMIN_OFF.find(([from, to]) => d >= from && d <= to);
 
 async function loadHolidays() {
@@ -644,6 +669,8 @@ async function openAdmin() {
 }
 
 function wireAdmin() {
+  $("admin-portal").onclick = () => setAdminMode(true);
+  $("admin-exit").onclick = () => setAdminMode(false);
   $("admin-open").onclick = openAdmin;
   $("admin-back").onclick = () => showView("more-view");
   $("off-form").onsubmit = async e => {
@@ -682,7 +709,7 @@ function openApp() {
   load();
   loadNotices();
   loadHolidays();
-  checkAdmin().then(() => { loadNotices(); renderOffList(); });
+  checkAdmin().then(() => { loadNotices(); renderOffList(); if (adminPending) adminGate(); });
 }
 
 function show(session) {
