@@ -225,6 +225,22 @@
         <p class="muted" id="off-msg" role="status"></p>
       </form>
       <div class="card slot" id="off-list"></div>
+      <div class="card" id="tt-editor">
+        <h2>Timetable editor</h2>
+        <p class="muted">Changes show to all students of that branch and section. You can undo any change.</p>
+        <label>Branch <select id="tt-branch"></select></label>
+        <label>Section <select id="tt-section"></select></label>
+        <label>Day <select id="tt-day"></select></label>
+        <div id="tt-list"></div>
+        <h2>Add a class</h2>
+        <label>Period <select id="tt-period"></select></label>
+        <label>Subject <select id="tt-code"></select></label>
+        <label>Type <select id="tt-kind"><option value="L">Class</option><option value="T">Tutorial</option><option value="P">Lab</option></select></label>
+        <label>Group <select id="tt-grp"><option value="0">All groups</option><option value="1">Group 1</option><option value="2">Group 2</option></select></label>
+        <button class="primary" id="tt-add" type="button">Add class</button>
+        <p class="muted" id="tt-msg" role="status"></p>
+        <div id="tt-changes"></div>
+      </div>
       <form class="card slot" id="notice-form">
         <h2>New announcement</h2>
         <label>Title <input id="n-title" maxlength="80" required></label>
@@ -654,6 +670,7 @@ function renderNoticeList(list) {
 }
 
 async function openAdmin() {
+  initTtEditor();
   showView("admin-view");
   $("off-from").value = today();
   renderOffList();
@@ -668,7 +685,92 @@ async function openAdmin() {
   loadNotices();
 }
 
+/* ---------- Timetable overlay and editor ---------- */
+let EDITS = [];
+function ttList(key, sec, day) {
+  let list = (((TIMETABLE[key] || {})[sec] || {})[day] || []).map(x => x.slice());
+  const mine = EDITS.filter(e => e.branch === key && e.section === sec && e.weekday === Number(day));
+  mine.forEach(e => {
+    const same = x => x[0] === e.period && x[1] === e.code && x[2] === e.kind && (x[3] || 0) === e.grp;
+    if (e.action === "remove") list = list.filter(x => !same(x));
+    else if (!list.some(same)) list.push([e.period, e.code, e.kind, e.grp]);
+  });
+  return mine.length ? list.sort((a, b) => a[0] - b[0]) : list;
+}
+
+async function loadEdits() {
+  const { data } = await db.from("timetable_edits").select("*").order("id");
+  EDITS = data || [];
+  render();
+  renderSchedule();
+  if (isAdmin && $("tt-branch").options.length) renderTt();
+}
+
+const DAYS = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const sameSlot = (e, b, s, d, x) => e.branch === b && e.section === s && e.weekday === d && e.period === x[0] && e.code === x[1] && e.kind === x[2] && e.grp === (x[3] || 0);
+const ttPick = () => ({ b: $("tt-branch").value, s: $("tt-section").value, d: Number($("tt-day").value) });
+
+function initTtEditor() {
+  if ($("tt-branch").options.length) return;
+  Object.keys(TIMETABLE).forEach(k => $("tt-branch").add(new Option(k, k)));
+  for (let d = 1; d <= 6; d++) $("tt-day").add(new Option(DAYS[d], d));
+  for (let p = 1; p <= 7; p++) $("tt-period").add(new Option("Period " + p + " (" + timeRange(p) + ")", p));
+  $("tt-branch").onchange = () => { fillTtBranch(); renderTt(); };
+  $("tt-section").onchange = $("tt-day").onchange = renderTt;
+  fillTtBranch();
+  renderTt();
+}
+
+function fillTtBranch() {
+  const b = $("tt-branch").value;
+  $("tt-section").replaceChildren(...Object.keys(TIMETABLE[b] || {}).sort().map(k => new Option("Section " + k, k)));
+  $("tt-code").replaceChildren(...((SUBJECTS[b] || {})[2] || []).map(x => new Option(x[0] + " · " + x[1], x[0])));
+}
+
+function renderTt() {
+  const { b, s, d } = ttPick();
+  const list = ttList(b, s, d);
+  $("tt-list").replaceChildren(...(list.length ? list : [null]).map(x => {
+    if (!x) return make("p", "No classes on this day.", "muted");
+    const row = make("div", "", "item"), del = make("button", "Remove", "absent");
+    del.onclick = () => removeSlot(b, s, d, x);
+    row.append(make("span", "P" + x[0] + " · " + x[1] + " " + TYPE[x[2]] + (x[3] ? " · Group " + x[3] : " · All")), del);
+    return row;
+  }));
+  $("tt-changes").replaceChildren(make("h2", "Your timetable changes"), ...(EDITS.length ? EDITS.slice().reverse() : [null]).map(e => {
+    if (!e) return make("p", "No changes yet.", "muted");
+    const row = make("div", "", "item"), undo = make("button", "Undo");
+    undo.onclick = async () => { await db.from("timetable_edits").delete().eq("id", e.id); loadEdits(); };
+    row.append(make("span", (e.action === "add" ? "Added " : "Removed ") + e.code + " " + TYPE[e.kind] + " · " + e.branch + " " + e.section + " · " + DAYS[e.weekday] + " P" + e.period), undo);
+    return row;
+  }));
+}
+
+async function removeSlot(b, s, d, x) {
+  if (!confirm("Remove " + x[1] + " from " + b + " " + s + " on " + DAYS[d] + " for all students?")) return;
+  const added = EDITS.find(e => e.action === "add" && sameSlot(e, b, s, d, x));
+  const { error } = added ? await db.from("timetable_edits").delete().eq("id", added.id)
+    : await db.from("timetable_edits").insert({ branch: b, section: s, weekday: d, period: x[0], code: x[1], kind: x[2], grp: x[3] || 0, action: "remove" });
+  $("tt-msg").textContent = error ? "Could not save: " + error.message : "Removed.";
+  loadEdits();
+}
+
+async function addSlot() {
+  const { b, s, d } = ttPick();
+  const x = [Number($("tt-period").value), $("tt-code").value, $("tt-kind").value, Number($("tt-grp").value)];
+  const sub = ((SUBJECTS[b] || {})[2] || []).find(v => v[0] === x[1]);
+  if (!sub || !{ L: sub[2], T: sub[3], P: sub[4] }[x[2]]) { $("tt-msg").textContent = "This subject has no " + TYPE[x[2]] + "."; return; }
+  if (ttList(b, s, d).some(v => v[0] === x[0] && v[1] === x[1] && v[2] === x[2] && (v[3] || 0) === x[3])) { $("tt-msg").textContent = "This class is already there."; return; }
+  if (!confirm("Add " + x[1] + " to " + b + " " + s + " on " + DAYS[d] + " for all students?")) return;
+  const removed = EDITS.find(e => e.action === "remove" && sameSlot(e, b, s, d, x));
+  const { error } = removed ? await db.from("timetable_edits").delete().eq("id", removed.id)
+    : await db.from("timetable_edits").insert({ branch: b, section: s, weekday: d, period: x[0], code: x[1], kind: x[2], grp: x[3], action: "add" });
+  $("tt-msg").textContent = error ? "Could not save: " + error.message : "Added.";
+  loadEdits();
+}
+
 function wireAdmin() {
+  $("tt-add").onclick = addSlot;
   $("admin-portal").onclick = () => setAdminMode(true);
   $("admin-exit").onclick = () => setAdminMode(false);
   $("admin-open").onclick = openAdmin;
@@ -709,7 +811,8 @@ function openApp() {
   load();
   loadNotices();
   loadHolidays();
-  checkAdmin().then(() => { loadNotices(); renderOffList(); if (adminPending) adminGate(); });
+  loadEdits();
+  checkAdmin().then(() => { loadNotices(); renderOffList(); if ($("tt-branch").options.length) renderTt(); if (adminPending) adminGate(); });
 }
 
 function show(session) {
@@ -777,7 +880,7 @@ function todaySlots(date) {
   const key = profile.course === "BTECH" ? profile.branch : profile.course;
   if (String(profile.semester) !== "2") return null;
   const weekday = new Date(date + "T00:00:00").getDay();
-  const list = ((TIMETABLE[key] || {})[profile.section] || {})[weekday] || [];
+  const list = ttList(key, profile.section, weekday);
   const subjects = mySubjects(), used = {};
   const marked = marks.filter(m => m.day === date);
   return list.filter(slot => !slot[3] || slot[3] === Number(profile.group)).flatMap(([period, code, kind]) => {
@@ -899,7 +1002,7 @@ function renderSchedule() {
     return b;
   }));
   const key = profile.course === "BTECH" ? profile.branch : profile.course;
-  const list = String(profile.semester) === "2" ? ((TIMETABLE[key] || {})[profile.section] || {})[scheduleDay] || [] : [];
+  const list = String(profile.semester) === "2" ? ttList(key, profile.section, scheduleDay) : [];
   const subjects = mySubjects();
   const cards = list.filter(slot => !slot[3] || slot[3] === Number(profile.group)).flatMap(([period, code, kind]) => {
     const subject = subjects.find(x => x.code === code);
