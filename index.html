@@ -131,6 +131,21 @@
   #admin-stats { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:12px 0; }
   .item { display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
   .item span { flex:1; font-size:.9rem; }
+  .shead { display:flex; gap:12px; align-items:center; margin-bottom:6px; }
+  .shead b { display:block; }
+  .pbadge { width:44px; height:44px; flex:none; border-radius:14px; display:grid; place-items:center; font-weight:800; font-size:.9rem;
+            background:color-mix(in srgb,var(--accent) 16%,transparent); color:var(--accent); }
+  #today .slot { border-left:5px solid var(--line); }
+  #today .slot.ok { border-left-color:var(--green); }
+  #today .slot.low { border-left-color:var(--red); }
+  #today .slot.off { border-left-color:var(--muted); opacity:.85; }
+  #today .slot.pending { border-left-style:dashed; }
+  .sumbar { height:8px; border-radius:99px; background:var(--line); overflow:hidden; margin-top:10px; }
+  .sumbar i { display:block; height:100%; background:var(--accent); border-radius:99px; transition:width .3s; }
+  .adm-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0; }
+  .adm-grid button { display:flex; flex-direction:column; align-items:center; gap:8px; padding:22px 10px; border-radius:18px; font-weight:700;
+                     background:var(--card); border:1px solid var(--line); color:var(--text); font-size:1rem; }
+  .adm-grid button span { font-size:1.8rem; }
 </style>
 </head>
 <body>
@@ -215,7 +230,18 @@
 
     <div id="admin-view" hidden>
       <button type="button" id="admin-back">← Back</button>
-      <div id="admin-stats"></div>
+      <h2 id="adm-title">Admin panel</h2>
+      <div id="adm-menu">
+        <div class="adm-grid">
+          <button type="button" data-adm="stats"><span>📊</span>Stats</button>
+          <button type="button" data-adm="notice"><span>📢</span>Announcements</button>
+          <button type="button" data-adm="off"><span>🚫</span>No-class days</button>
+          <button type="button" data-adm="tt"><span>🗓️</span>Timetable</button>
+        </div>
+        <p class="muted">Choose one tool. Nothing changes until you press its own button.</p>
+      </div>
+      <div class="adm-sec" data-sec="stats" hidden><div id="admin-stats"></div></div>
+      <div class="adm-sec" data-sec="off" hidden>
       <form class="card" id="off-form">
         <h2>No class for everyone</h2>
         <label>From <input type="date" id="off-from" required></label>
@@ -225,6 +251,8 @@
         <p class="muted" id="off-msg" role="status"></p>
       </form>
       <div class="card slot" id="off-list"></div>
+      </div>
+      <div class="adm-sec" data-sec="tt" hidden>
       <div class="card" id="tt-editor">
         <h2>Timetable editor</h2>
         <p class="muted">Changes show to all students of that branch and section. You can undo any change.</p>
@@ -241,6 +269,8 @@
         <p class="muted" id="tt-msg" role="status"></p>
         <div id="tt-changes"></div>
       </div>
+      </div>
+      <div class="adm-sec" data-sec="notice" hidden>
       <form class="card slot" id="notice-form">
         <h2>New announcement</h2>
         <label>Title <input id="n-title" maxlength="80" required></label>
@@ -249,6 +279,7 @@
         <p class="muted" id="n-note" role="status"></p>
       </form>
       <div class="card slot" id="notice-list"></div>
+      </div>
     </div>
     <div id="more-view" hidden>
     <div id="profile-view" class="card">
@@ -635,7 +666,7 @@ function renderOffList() {
   $("off-list").replaceChildren(make("h2", "Declared no-class days"), ...(OFF_ROWS.length ? OFF_ROWS : [null]).map(h => {
     if (!h) return make("p", "None declared", "muted");
     const row = make("div", "", "item"), del = make("button", "Remove", "absent");
-    del.onclick = async () => { await db.from("holidays").delete().eq("id", h.id); loadHolidays(); };
+    del.onclick = async () => { if (!confirm("Remove this no-class day?")) return; await db.from("holidays").delete().eq("id", h.id); loadHolidays(); };
     row.append(make("span", niceDate(h.from_day) + (h.to_day !== h.from_day ? " to " + niceDate(h.to_day) : "") + " · " + h.note), del);
     return row;
   }));
@@ -663,10 +694,23 @@ function renderNoticeList(list) {
   $("notice-list").replaceChildren(make("h2", "Posted announcements"), ...(list.length ? list : [null]).map(n => {
     if (!n) return make("p", "Nothing posted yet", "muted");
     const row = make("div", "", "item"), del = make("button", "Delete", "absent");
-    del.onclick = async () => { await db.from("announcements").delete().eq("id", n.id); loadNotices(); };
+    del.onclick = async () => { if (!confirm("Delete this announcement?")) return; await db.from("announcements").delete().eq("id", n.id); loadNotices(); };
     row.append(make("span", n.title), del);
     return row;
   }));
+}
+
+const ADM_TITLES = { stats: "Stats", notice: "Announcements", off: "No-class days", tt: "Timetable editor" };
+let admSec = null;
+
+function showAdm(name) {
+  admSec = name;
+  $("adm-menu").hidden = !!name;
+  document.querySelectorAll(".adm-sec").forEach(e => { e.hidden = e.dataset.sec !== name; });
+  $("admin-back").textContent = name ? "← Admin menu" : "← Back";
+  $("adm-title").textContent = ADM_TITLES[name] || "Admin panel";
+  if (name === "stats") loadAdminStats();
+  window.scrollTo(0, 0);
 }
 
 async function openAdmin() {
@@ -674,6 +718,11 @@ async function openAdmin() {
   showView("admin-view");
   $("off-from").value = today();
   renderOffList();
+  loadNotices();
+  showAdm(null);
+}
+
+async function loadAdminStats() {
   $("admin-stats").replaceChildren(make("p", "Loading...", "muted"));
   const { data, error } = await db.rpc("admin_stats");
   if (error) { $("admin-stats").replaceChildren(make("p", "Could not load: " + error.message, "muted")); return; }
@@ -682,7 +731,6 @@ async function openAdmin() {
   const boxes = [[data.total_users, "Total signups"], [data.new_today, "New today"], [data.active_today, "Marked today"], [data.total_marks, "Total marks"]];
   $("admin-stats").replaceChildren(...boxes.map(([v, l]) => { const b = make("div", "", "stat"); b.append(make("b", String(v)), make("small", l)); return b; }),
     Object.assign(make("div", "By branch: " + branch, "card muted"), { style: "grid-column:1/-1" }));
-  loadNotices();
 }
 
 /* ---------- Timetable overlay and editor ---------- */
@@ -740,7 +788,7 @@ function renderTt() {
   $("tt-changes").replaceChildren(make("h2", "Your timetable changes"), ...(EDITS.length ? EDITS.slice().reverse() : [null]).map(e => {
     if (!e) return make("p", "No changes yet.", "muted");
     const row = make("div", "", "item"), undo = make("button", "Undo");
-    undo.onclick = async () => { await db.from("timetable_edits").delete().eq("id", e.id); loadEdits(); };
+    undo.onclick = async () => { if (!confirm("Undo this timetable change?")) return; await db.from("timetable_edits").delete().eq("id", e.id); loadEdits(); };
     row.append(make("span", (e.action === "add" ? "Added " : "Removed ") + e.code + " " + TYPE[e.kind] + " · " + e.branch + " " + e.section + " · " + DAYS[e.weekday] + " P" + e.period), undo);
     return row;
   }));
@@ -774,7 +822,8 @@ function wireAdmin() {
   $("admin-portal").onclick = () => setAdminMode(true);
   $("admin-exit").onclick = () => setAdminMode(false);
   $("admin-open").onclick = openAdmin;
-  $("admin-back").onclick = () => showView("more-view");
+  $("admin-back").onclick = () => admSec ? showAdm(null) : showView("more-view");
+  document.querySelectorAll("[data-adm]").forEach(b => { b.onclick = () => showAdm(b.dataset.adm); });
   $("off-form").onsubmit = async e => {
     e.preventDefault();
     const from = $("off-from").value, to = $("off-to").value || from;
@@ -786,6 +835,7 @@ function wireAdmin() {
   };
   $("notice-form").onsubmit = async e => {
     e.preventDefault();
+    if (!confirm("Post this announcement to all students?")) return;
     const { error } = await db.from("announcements").insert({ title: $("n-title").value.trim(), body: $("n-body").value.trim() });
     $("n-note").textContent = error ? "Could not post: " + error.message : "Posted.";
     if (!error) { $("n-title").value = $("n-body").value = ""; loadNotices(); }
@@ -913,6 +963,15 @@ function renderToday() {
   if (!slots) return note("Timetable is available only for Semester 2.");
   if (!slots.length) return note("No classes on this day. Enjoy! 🎉");
 
+  const done = slots.filter(x => x.mark).length;
+  const sum = make("div", "", "card slot");
+  sum.append(make("b", done === slots.length ? "All " + slots.length + " classes marked ✓" : done + " of " + slots.length + " classes marked"));
+  const bar = make("div", "", "sumbar"), fill = make("i");
+  fill.style.width = Math.round(100 * done / slots.length) + "%";
+  bar.append(fill);
+  sum.append(bar);
+  box.append(sum);
+
   const pending = slots.filter(x => !x.mark);
   if (pending.length) {
     const all = make("button", "✅ All Present (" + pending.length + ")", "primary");
@@ -932,9 +991,12 @@ function renderToday() {
   }
 
   slots.forEach(x => {
-    const card = make("div", "", "card slot");
-    card.append(make("b", x.subject.name),
-      make("p", timeRange(x.period, x.units) + " · " + TYPE[x.kind] + (x.units > 1 ? " (" + x.units + " classes)" : ""), "muted"));
+    const card = make("div", "", "card slot " + (x.mark ? (!x.mark.units ? "off" : x.mark.present ? "ok" : "low") : "pending"));
+    const head = make("div", "", "shead"), titles = make("div");
+    titles.append(make("b", x.subject.name),
+      make("small", timeRange(x.period, x.units) + " · " + TYPE[x.kind] + (x.units > 1 ? " (" + x.units + " classes)" : ""), "muted"));
+    head.append(make("span", "P" + x.period, "pbadge"), titles);
+    card.append(head);
     const row = make("div", "", "part");
     if (x.mark) {
       const state = make("span", statusText(x.mark));
