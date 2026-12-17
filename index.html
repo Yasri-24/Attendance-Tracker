@@ -103,6 +103,13 @@
   .entry { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:.85rem; }
   .entry span { flex:1; }
   .tabs + .tabs { margin-top: 12px; }
+  #google { width:100%; display:flex; align-items:center; justify-content:center; gap:10px; padding:13px; background:#fff; color:#1f1f1f; border:1px solid var(--line); }
+  #google svg { width:18px; height:18px; flex:none; }
+  .or { display:flex; align-items:center; gap:10px; margin:16px 0 2px; color:var(--muted); font-size:.8rem; }
+  .or::before, .or::after { content:""; flex:1; height:1px; background:var(--line); }
+  #choice button { width:100%; margin-top:12px; padding:14px; }
+  #choice .link { width:auto; padding:10px 14px; }
+  #roll-error { color:var(--red); font-size:.9rem; font-weight:600; margin:12px 0 0; }
 
   /* ===== UI upgrade ===== */
   #overall { gap:16px; padding:18px; background:linear-gradient(135deg,color-mix(in srgb,var(--main) 24%,var(--card)),var(--card) 70%); }
@@ -164,6 +171,10 @@
     <p class="sub">Know your percentage before it becomes a problem</p>
     <form class="card narrow" id="auth">
       <h2 id="admin-title" hidden>🛡️ Admin login</h2>
+      <div id="google-box">
+        <button type="button" id="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
+        <p class="or">or use email / roll number</p>
+      </div>
       <div class="tabs">
         <button type="button" id="tab-login" class="on">Log In</button>
         <button type="button" id="tab-signup">New Student Sign Up</button>
@@ -184,10 +195,27 @@
       <button type="button" id="go-signup" class="link" hidden>Sign up now</button>
       <button class="primary" id="submit" type="submit">Log In</button>
       <button type="button" class="link" id="forgot">Forgot password?</button>
-      <p class="muted" style="text-align:center">Your details are stored only to save your attendance.</p>
+      <p class="muted" style="text-align:center">Privacy: we keep only your name, email, roll number, branch, section, group and attendance. Nothing is shared or sold. Unofficial student tool, not run by MMMUT.</p>
       <button type="button" class="link" id="admin-portal">🛡️ Admin portal</button>
       <button type="button" class="link" id="admin-exit" hidden>← Back to student login</button>
     </form>
+  </section>
+
+  <section class="card narrow" id="choice" hidden>
+    <h2>Welcome 👋</h2>
+    <p class="muted" id="choice-hello"></p>
+    <div id="choice-pick">
+      <button type="button" class="primary" id="pick-roll">Continue with roll number</button>
+      <button type="button" id="pick-manual">Fill all details manually</button>
+    </div>
+    <form id="choice-roll" hidden>
+      <label>Roll number <input id="roll-only" inputmode="numeric" maxlength="10" placeholder="10-digit roll number" required></label>
+      <p class="muted">Your branch, section, group and semester are filled in from your roll number.</p>
+      <p id="roll-error" role="alert"></p>
+      <button class="primary" id="roll-go" type="submit">Continue</button>
+      <button type="button" class="link" id="roll-back">← Back</button>
+    </form>
+    <button type="button" class="link" id="choice-logout">Log out</button>
   </section>
 
   <form class="card narrow" id="editor" hidden>
@@ -590,6 +618,7 @@ async function submitAuth() {
 
 /* ---------- Screens ---------- */
 function openEditor() {
+  $("choice").hidden = true;
   $("app").hidden = true;
   $("editor").hidden = false;
   moveFields("edit-slot");
@@ -637,6 +666,7 @@ function setAdminMode(on) {
   adminMode = on;
   document.querySelectorAll("#auth .tabs").forEach(t => { t.style.display = on ? "none" : ""; });
   $("admin-title").hidden = !on;
+  $("google-box").hidden = on;
   $("admin-portal").hidden = on;
   $("admin-exit").hidden = !on;
   $("forgot").hidden = on;
@@ -843,6 +873,7 @@ function wireAdmin() {
 }
 
 function openApp() {
+  $("choice").hidden = true;
   renderProfile();
   showView("home-view");
   $("avatar").hidden = false;
@@ -870,7 +901,7 @@ function show(session) {
   toast(false);
   $("new-password").value = $("password-note").textContent = "";
   $("guest").hidden = !!session;
-  $("app").hidden = $("editor").hidden = $("avatar").hidden = true;
+  $("app").hidden = $("editor").hidden = $("avatar").hidden = $("choice").hidden = true;
   if (!session) { setMode(false); return; }
   profile = session.user.user_metadata || {};
   if (complete()) openApp(); else autoProfile(session.user);
@@ -879,7 +910,21 @@ function show(session) {
 const complete = () => !!(profile.name && profile.course && profile.semester && profile.section && profile.group);
 
 // College email se roll, roll se branch/section, aur database se apna naam
+const isGoogle = user => (user.app_metadata && user.app_metadata.providers || []).includes("google");
+const googleName = user => { const m = user.user_metadata || {}; return String(m.full_name || m.name || "").trim() || (user.email || "").split("@")[0]; };
+
+// Google se aaye naye user: roll number ya manual, dono me se ek chuno
+function showChoice(user) {
+  $("msg").textContent = "";
+  $("choice").hidden = false;
+  $("choice-pick").hidden = false;
+  $("choice-roll").hidden = true;
+  $("roll-error").textContent = "";
+  $("choice-hello").textContent = "Signed in as " + user.email + ". How do you want to set up your account?";
+}
+
 async function autoProfile(user) {
+  if (isGoogle(user)) return showChoice(user);
   const [roll, domain] = (user.email || "").toLowerCase().split("@");
   if (domain !== "mmmut.ac.in") return openEditor();
   $("msg").textContent = "Setting up your account...";
@@ -1265,6 +1310,35 @@ if (!window.supabase) {
     setTimeout(() => show(session), 0);
   });
   wireAdmin();
+  $("google").onclick = async () => {
+    showError("");
+    const { error } = await db.auth.signInWithOAuth({ provider: "google",
+      options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } });
+    if (error) showError(error.message);
+  };
+  $("pick-roll").onclick = () => { $("choice-pick").hidden = true; $("choice-roll").hidden = false; $("roll-only").focus(); };
+  $("roll-back").onclick = () => { $("choice-roll").hidden = true; $("choice-pick").hidden = false; $("roll-error").textContent = ""; };
+  $("pick-manual").onclick = openEditor;
+  $("choice-logout").onclick = () => db.auth.signOut();
+  $("roll-only").oninput = () => { $("roll-error").textContent = ""; };
+  $("choice-roll").onsubmit = async e => {
+    e.preventDefault();
+    const fail = text => { $("roll-error").textContent = text; $("roll-go").disabled = false; };
+    const roll = $("roll-only").value.trim();
+    const found = fromRoll(roll);
+    if (!found) return fail("This roll number was not recognised. Check it, or go back and fill your details manually.");
+    $("roll-go").disabled = true;
+    const claim = await db.rpc("set_roll", { p_roll: roll });
+    if (claim.error) return fail("Could not save. Check your internet and try again.");
+    if (claim.data === "taken") return fail("This roll number is already used by another account.");
+    const { data: { user } } = await db.auth.getUser();
+    const next = { ...found, roll, name: googleName(user) };
+    const { error } = await db.auth.updateUser({ data: next });
+    if (error) return fail(error.message);
+    profile = { ...profile, ...next };
+    $("roll-go").disabled = false;
+    openApp();
+  };
   $("by-email").onclick = () => setMethod(false);
   $("by-roll").onclick = () => setMethod(true);
   $("tab-login").onclick = () => setMode(false);
@@ -1273,6 +1347,11 @@ if (!window.supabase) {
   $("editor").onsubmit = async e => {
     e.preventDefault();
     const data = readFields();
+    if (data.roll && !/^\d{6,14}$/.test(data.roll)) { $("msg").textContent = "Roll number should have digits only."; window.scrollTo(0, 0); return; }
+    const claim = await db.rpc("set_roll", { p_roll: data.roll });
+    if (claim.error) { $("msg").textContent = "Could not save your roll number. Try again."; window.scrollTo(0, 0); return; }
+    if (claim.data === "taken") { $("msg").textContent = "This roll number is already used by another account."; window.scrollTo(0, 0); return; }
+    $("msg").textContent = "";
     const { error } = await db.auth.updateUser({ data });
     if (error) { $("msg").textContent = error.message; return; }
     profile = data;
