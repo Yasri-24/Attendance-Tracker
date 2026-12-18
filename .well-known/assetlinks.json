@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.myseventyfive.my75",
+    "sha256_cert_fingerprints": ["4F:0B:74:68:77:56:EE:07:B4:AB:05:37:4E:FD:69:9B:D5:FA:15:BC:B3:0A:2F:FC:D0:9F:97:C4:F8:EC:CE:2B"]
+  }
+}]
