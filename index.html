@@ -1331,7 +1331,7 @@ try { if (localStorage.getItem("theme") === "light") document.documentElement.cl
 
 // ----- Menu sheet (theme, about, feedback) -----
 const FEEDBACK_URL = "";   // yahan WhatsApp / Google Form / mailto: link daalo. Khaali rakho to Feedback button chhup jayega
-const MADE_BY = "";        // yahan apna naam likh sakte ho (optional), jaise "Made by Rahul"
+const MADE_BY = "Developed by Ysd";        // yahan apna naam likh sakte ho (optional), jaise "Made by Rahul"
 $("sheet-logo").src = document.querySelector("header .logo").src;
 if (FEEDBACK_URL) { $("sheet-feedback").href = FEEDBACK_URL; $("sheet-feedback").hidden = false; }
 if (MADE_BY) { $("made-by").textContent = MADE_BY; $("made-by").hidden = false; }
@@ -1356,6 +1356,8 @@ $("sw-theme").onclick = () => {
 };
 $("sheet-google").onclick = () => { $("sheet").hidden = true; $("google").click(); };
 $("sheet-profile").onclick = () => { $("sheet").hidden = true; $("avatar").click(); };
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 if (!window.supabase) {
   $("msg").textContent = "Could not load. Check your internet or turn off ad blocker, then refresh.";
